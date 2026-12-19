@@ -210,7 +210,7 @@ would just rewrite the shift; maybe a secret joke unlock later).
 | **Gubbins** | can rig a broken station to work (sometimes) and has four arms (carry four items) | rigged things may catch fire | improviser |
 | **Ploom** | your mood spreads: a happy Ploom calms the whole room | a bad moment spreads too; floats, so cannot use some stations | mood manager |
 
-- **Race meets career:** every race can take every career; the perks make some pairings easy
+- **Race meets career** (concept art: [`../art/classes/`](../art/classes/README.md)): every race can take every career; the perks make some pairings easy
   (Thrumm engineer) and some a challenge (Space Elf on Red Alert, Kett tailor). Some NPC lines and
   side missions depend on your race (a Varn officer gets asked to stamp things; a Space Elf ensign
   gets visited by an 800-year-old aunt).

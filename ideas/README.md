@@ -7,6 +7,7 @@ Nothing here is decided; each folder is one idea, with its source files kept so 
 |---|---|
 | [`game-concept/`](game-concept/GDD.md) | The game concept: a 2D isometric time-management game about life aboard a starship. Play an officer (Ensign to Captain) or a civilian (tailor, bartender, barber, chef), and change ships as you go. |
 | [`art/races/`](art/races/README.md) | Concept art for humans and the ten other races: a card per race, a sheet of them all and the playable races to scale. |
+| [`art/classes/`](art/classes/README.md) | Every playable race in every job: four civilian trades and six Survey Service divisions. |
 | [`art/ships/`](art/ships/README.md) | Concept art for the ships: the six Concord classes and a signature ship for each race. |
 | [`kestrel-explorer/`](kestrel-explorer/) | An original starship design (the Kestrel-class explorer) as a parametric OpenSCAD model, with 3D-printable parts and renders. The first ship every player is given. |
 

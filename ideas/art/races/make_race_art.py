@@ -146,10 +146,17 @@ def face(cy=-385, eye_dx=11, eye="#2b2233", mood="neutral", sx=0):
     return p
 
 
+def dress(o, tunic, pants, cuff):
+    """Body colours: the race's own look, or an outfit's (o) for the job art."""
+    if o is None:
+        return dict(tunic=tunic, pants=pants, cuff_rank=cuff)
+    return dict(tunic=o.tunic, pants=o.pants, cuff_rank=o.cuff)
+
+
 # --------------------------------------------------------------------- races
-def human():
+def human(o=None):
     skin = "#d9a074"
-    p = body(skin=skin, tunic=COMMAND, cuff_rank=1)
+    p = body(skin=skin, **dress(o, COMMAND, "#383349", 1))
     p.append(ellipse(0, -385, 32, 38, skin))
     p.append(path("M-33,-392 Q-34,-430 0,-428 Q34,-430 33,-392 Q22,-410 4,-404 Q-14,-414 -33,-392 Z",
                   "#4a2e22"))
@@ -157,7 +164,7 @@ def human():
     return g(p)
 
 
-def space_elf():
+def space_elf(o=None):
     skin = "#f1e4cf"
     hair = "#dcd3f2"
     hair_dk = "#b6a8de"
@@ -169,7 +176,7 @@ def space_elf():
     # long hair behind the shoulders, drifting right
     p.append(path("M-30,-410 C-60,-340 -52,-260 -40,-200 C-20,-230 0,-250 10,-280 "
                   "C40,-250 80,-240 110,-215 C90,-270 60,-330 30,-410 Z", hair_dk))
-    p += body(w=36, skin=skin, tunic=SCIENCE, pants="#3a3157", cuff_rank=2, hand_r=10)
+    p += body(w=36, skin=skin, hand_r=10, **dress(o, SCIENCE, "#3a3157", 2))
     # ears: long, swept up and back
     for s in (-1, 1):
         p.append(poly([(s * 26, -398), (s * 70, -452), (s * 30, -372)], skin))
@@ -182,21 +189,22 @@ def space_elf():
     p.append(path("M-29,-404 Q0,-394 29,-404", "none", stroke="#e0b84c", sw=4))
     p.append(poly([(0, -406), (5, -399), (0, -392), (-5, -399)], "#8fe3ff", sw=2))
     p += face(mood="smug", eye_dx=10)
-    # the teacup (chosen after four hours of deliberation)
-    p.append(path("M54,-202 L80,-202 L76,-184 L58,-184 Z", "#ffffff"))
-    p.append(path("M80,-198 Q90,-195 79,-188", "none", sw=2.5))
-    p.append(ellipse(67, -180, 16, 3.5, "#ffffff", sw=2))
-    for i, x in enumerate((62, 70)):
-        p.append(path(f"M{x},-208 q-5,-8 0,-14 q5,-6 0,-14", "none", stroke="#9aa3b5", sw=2))
+    if o is None:
+        # the teacup (chosen after four hours of deliberation)
+        p.append(path("M54,-202 L80,-202 L76,-184 L58,-184 Z", "#ffffff"))
+        p.append(path("M80,-198 Q90,-195 79,-188", "none", sw=2.5))
+        p.append(ellipse(67, -180, 16, 3.5, "#ffffff", sw=2))
+        for i, x in enumerate((62, 70)):
+            p.append(path(f"M{x},-208 q-5,-8 0,-14 q5,-6 0,-14", "none", stroke="#9aa3b5", sw=2))
     # shimmer
     for x, y, r in ((-70, -420, 9), (85, -380, 7), (-95, -260, 6), (120, -150, 8), (60, -460, 6)):
         p.append(sparkle(x, y, r))
     return g(p)
 
 
-def varn():
+def varn(o=None):
     skin = "#8b7b55"
-    p = body(w=62, skin=skin, tunic=("#4a2630", "#e0b84c"), pants="#2e2a2a", cuff_rank=3, hand_r=14)
+    p = body(w=62, skin=skin, hand_r=14, **dress(o, ("#4a2630", "#e0b84c"), "#2e2a2a", 3))
     # pauldrons covered in approval stamps
     for s in (-1, 1):
         p.append(path(f"M{s*20},-344 Q{s*95},-356 {s*92},-300 Q{s*70},-290 {s*28},-306 Z", "#9c6b3a"))
@@ -204,10 +212,11 @@ def varn():
             x = s * dx
             p.append(circle(x, dy, 7, "none", stroke="#c0392b", sw=2))
             p.append(path(f"M{x-4},{dy} L{x+4},{dy}", "none", stroke="#c0392b", sw=2))
-    # chest plate with an official seal
-    p.append(path("M-40,-300 L40,-300 L32,-215 L-32,-215 Z", "#b07a40"))
-    p.append(circle(0, -262, 18, "#e8d9b0"))
-    p.append(text(0, -257, "OK", 14, "#c0392b", "bold"))
+    if o is None:
+        # chest plate with an official seal
+        p.append(path("M-40,-300 L40,-300 L32,-215 L-32,-215 Z", "#b07a40"))
+        p.append(circle(0, -262, 18, "#e8d9b0"))
+        p.append(text(0, -257, "OK", 14, "#c0392b", "bold"))
     # head: broad jaw, ram horns, tusks
     for s in (-1, 1):
         p.append(path(f"M{s*24},-418 C{s*70},-450 {s*95},-400 {s*70},-372 C{s*58},-360 "
@@ -217,19 +226,20 @@ def varn():
     p += face(cy=-388, mood="fierce", eye_dx=14)
     for s in (-1, 1):
         p.append(poly([(s * 16, -356), (s * 22, -378), (s * 26, -354)], "#f4efe2", sw=2))
-    # clipboard (left) and rubber stamp (right)
-    p.append(rect(-122, -250, 46, 60, "#c9a66b", rx=3))
-    p.append(rect(-116, -238, 34, 44, "#fbf7ea", sw=2))
-    for i in range(4):
-        p.append(path(f"M-111,{-228+i*9} L-88,{-228+i*9}", "none", stroke="#8a8a8a", sw=2))
-    p.append(rect(80, -232, 18, 26, "#6b4a2a", rx=4))
-    p.append(rect(74, -208, 30, 10, "#c0392b", rx=2))
+    if o is None:
+        # clipboard (left) and rubber stamp (right)
+        p.append(rect(-122, -250, 46, 60, "#c9a66b", rx=3))
+        p.append(rect(-116, -238, 34, 44, "#fbf7ea", sw=2))
+        for i in range(4):
+            p.append(path(f"M-111,{-228+i*9} L-88,{-228+i*9}", "none", stroke="#8a8a8a", sw=2))
+        p.append(rect(80, -232, 18, 26, "#6b4a2a", rx=4))
+        p.append(rect(74, -208, 30, 10, "#c0392b", rx=2))
     return g(p)
 
 
-def thrumm():
+def thrumm(o=None):
     skin = "#8d8a86"
-    p = body(w=58, skin=skin, tunic=ENGINEERING, pants="#4a4038", cuff_rank=2, hand_r=16)
+    p = body(w=58, skin=skin, hand_r=16, **dress(o, ENGINEERING, "#4a4038", 2))
     # square stone head with a heavy brow and crystal nubs
     p.append(rect(-40, -432, 80, 82, skin, rx=16))
     p.append(rect(-42, -410, 84, 14, "#6f6c68", rx=6))
@@ -243,13 +253,14 @@ def thrumm():
     p.append(path("M-14,-366 L14,-366", "none", sw=3))
     for i in range(3):   # the rumble
         p.append(path(f"M{46+i*10},{-372+i*2} q4,-5 8,0 q4,5 8,0", "none", stroke="#6f6c68", sw=2))
-    # a wrench that is mostly an opinion
-    p.append(rect(62, -300, 14, 110, "#9aa3ad", rx=6))
-    p.append(path("M54,-318 Q69,-340 84,-318 L78,-306 L70,-316 L62,-306 Z", "#9aa3ad"))
+    if o is None:
+        # a wrench that is mostly an opinion
+        p.append(rect(62, -300, 14, 110, "#9aa3ad", rx=6))
+        p.append(path("M54,-318 Q69,-340 84,-318 L78,-306 L70,-316 L62,-306 Z", "#9aa3ad"))
     return g(p)
 
 
-def kett():
+def kett(o=None):
     p = []
     p.append(path("M-14,-60 L-18,-4 M14,-60 L18,-4", "none", stroke="#f08a2c", sw=6))
     for s in (-1, 1):
@@ -264,10 +275,11 @@ def kett():
     p.append(ellipse(0, -112, 50, 62, "#2fb6a8"))
     p.append(ellipse(0, -100, 30, 42, "#ffe08a", sw=2))
     # helm-blue sash and a satchel stuffed with messages
-    p.append(path("M-38,-150 L36,-70", "none", stroke=HELM[0], sw=10))
-    p.append(rect(26, -90, 34, 28, "#8a5a32", rx=4))
-    p.append(rect(30, -100, 14, 12, "#fffbea", sw=2))
-    p.append(rect(42, -104, 12, 14, "#fffbea", sw=2))
+    p.append(path("M-38,-150 L36,-70", "none", stroke=(o.tunic[0] if o else HELM[0]), sw=10))
+    if o is None:
+        p.append(rect(26, -90, 34, 28, "#8a5a32", rx=4))
+        p.append(rect(30, -100, 14, 12, "#fffbea", sw=2))
+        p.append(rect(42, -104, 12, 14, "#fffbea", sw=2))
     # head, crest, beak
     for i, (dx, c) in enumerate(((-16, "#e84a5f"), (-4, "#ffd23f"), (8, "#2fb6a8"), (18, "#e84a5f"))):
         p.append(path(f"M{dx},-224 C{dx-8},-262 {dx+12},-270 {dx+10},-232 Z", c))
@@ -280,17 +292,18 @@ def kett():
     # motion lines and the speech bubble that never ends
     for i in range(3):
         p.append(path(f"M{-70-i*6},{-170+i*30} l-30,0", "none", stroke="#9aa3b5", sw=3))
-    p.append(path("M40,-370 Q40,-400 70,-400 L160,-400 Q186,-400 186,-370 L186,-330 Q186,-304 160,-304 "
-                  "L80,-304 L52,-280 L62,-304 Q40,-308 40,-330 Z", "#ffffff"))
-    for i in range(4):
-        p.append(path(f"M56,{-382+i*18} q10,-6 20,0 t20,0 t20,0 t20,0 t20,0 t20,0",
-                      "none", stroke="#6b6f80", sw=2.2))
+    if o is None:
+        p.append(path("M40,-370 Q40,-400 70,-400 L160,-400 Q186,-400 186,-370 L186,-330 Q186,-304 160,-304 "
+                      "L80,-304 L52,-280 L62,-304 Q40,-308 40,-330 Z", "#ffffff"))
+        for i in range(4):
+            p.append(path(f"M56,{-382+i*18} q10,-6 20,0 t20,0 t20,0 t20,0 t20,0 t20,0",
+                          "none", stroke="#6b6f80", sw=2.2))
     return g(p)
 
 
-def oolani():
+def oolani(o=None):
     skin = "#5fb3a6"
-    p = body(w=42, skin=skin, tunic=MEDICAL, pants="#2f5a5a", cuff_rank=1, hand_r=12)
+    p = body(w=42, skin=skin, hand_r=12, **dress(o, MEDICAL, "#2f5a5a", 1))
     # webbed fingers
     for x in (-51, 51):
         p.append(path(f"M{x-10},-188 l-4,10 M{x},-184 l0,12 M{x+10},-188 l4,10", "none", stroke=skin, sw=4))
@@ -305,15 +318,16 @@ def oolani():
     p.append(ellipse(0, -368, 20, 14, "#8fd0c4", stroke="none"))
     p += face(mood="calm", eye_dx=14, cy=-392)
     # water flask and droplets
-    p.append(rect(40, -238, 22, 36, "#bfe8f5", rx=6))
-    p.append(rect(45, -246, 12, 8, "#2f5a5a", rx=2, sw=2))
+    if o is None:
+        p.append(rect(40, -238, 22, 36, "#bfe8f5", rx=6))
+        p.append(rect(45, -246, 12, 8, "#2f5a5a", rx=2, sw=2))
     for x, y in ((-90, -300), (80, -330), (-70, -420), (95, -250)):
         p.append(path(f"M{x},{y-10} Q{x+7},{y} {x},{y+5} Q{x-7},{y} {x},{y-10} Z", "#8fd8f0", sw=2))
     p.append(ellipse(-12, 2, 40, 5, "#8fd8f0", stroke="none", opacity="0.7"))
     return g(p)
 
 
-def vessari():
+def vessari(o=None):
     skin = "#e9e0f5"
     gold, gold_lt, gold_dk = "#ffd23f", "#fff09a", "#e0a41c"
     p = []
@@ -328,9 +342,10 @@ def vessari():
     for bx, tx, ty in ((-4, -8, -466), (4, 6, -474), (12, 22, -468), (20, 36, -458)):
         p.append(poly([(bx - 4, -448), (tx, ty), (bx + 5, -449)], gold_lt, sw=2))
     # a civilian designer's coat: asymmetrical, with a long scarf
-    p += body(w=34, skin=skin, tunic=("#24364a", "#ffd23f"), pants="#2c3e52", cuff_rank=0, hand_r=10)
-    p.append(path("M-30,-330 L34,-330 L60,-120 L-6,-150 Z", "#2e4560"))
-    p.append(path("M-14,-340 C-40,-300 -10,-260 -30,-200 L-18,-196 C0,-250 -20,-300 8,-336 Z", "#ff7a59"))
+    p += body(w=34, skin=skin, hand_r=10, **dress(o, ("#24364a", "#ffd23f"), "#2c3e52", 0))
+    if o is None:
+        p.append(path("M-30,-330 L34,-330 L60,-120 L-6,-150 Z", "#2e4560"))
+        p.append(path("M-14,-340 C-40,-300 -10,-260 -30,-200 L-18,-196 C0,-250 -20,-300 8,-336 Z", "#ff7a59"))
     p.append(ellipse(0, -385, 28, 40, skin, opacity="0.95"))
     p.append(path("M-20,-372 Q-10,-366 0,-370", "none", stroke="#c7bde0", sw=2))   # translucent shading
     # front: the long pieces, curving in under the cheeks to a point at the jaw
@@ -347,17 +362,18 @@ def vessari():
         p.append(path(d, "none", stroke=col, sw=w))
     p += face(mood="critic", eye_dx=10)
     # music notes: the hair chimes
-    for x, y in ((-80, -470), (80, -510), (-95, -410)):
+    for x, y in (((-80, -470), (80, -510), (-95, -410)) if o is None else ()):
         p.append(text(x, y, "&#9834;", 30, "#d9a514"))
-    # the review tablet
-    p.append(rect(36, -244, 56, 70, "#fbf7ff", rx=6))
-    p.append(text(64, -216, "&#9733;&#9733;&#9734;&#9734;&#9734;", 12, "#e0a92b"))
-    for i in range(3):
-        p.append(path(f"M44,{-204+i*9} L84,{-204+i*9}", "none", stroke="#a9a2c4", sw=2))
+    if o is None:
+        # the review tablet
+        p.append(rect(36, -244, 56, 70, "#fbf7ff", rx=6))
+        p.append(text(64, -216, "&#9733;&#9733;&#9734;&#9734;&#9734;", 12, "#e0a92b"))
+        for i in range(3):
+            p.append(path(f"M44,{-204+i*9} L84,{-204+i*9}", "none", stroke="#a9a2c4", sw=2))
     return g(p)
 
 
-def gubbins():
+def gubbins(o=None):
     skin = "#c98a5a"
     p = []
     # junk backpack and antenna
@@ -371,7 +387,9 @@ def gubbins():
     for s in (-1, 1):
         p.append(ellipse(s * 22, -8, 22, 10, "#3a2f28"))
         p.append(rect(s * 22 - 8, -44, 16, 36, skin, rx=6))
-    p.append(ellipse(0, -100, 52, 62, "#6b7a3a"))
+    p.append(ellipse(0, -100, 52, 62, o.tunic[0] if o else "#6b7a3a"))
+    if o:
+        p.append(path("M-50,-112 Q0,-122 50,-112", "none", stroke=o.tunic[1], sw=6))
     p.append(rect(-20, -120, 16, 16, "#c9a24a", sw=2))
     p.append(rect(12, -90, 18, 14, "#a35d3a", sw=2))
     # four arms, four tools
@@ -381,13 +399,14 @@ def gubbins():
         p.append(path(f"M{x1},{y1} Q{(x1+x2)/2},{y1-12} {x2},{y2}", "none", stroke=OL, sw=2,
                       stroke_dasharray="0"))
         p.append(circle(x2, y2, 9, skin))
-    p.append(path("M-92,-150 L-110,-196", "none", stroke="#9aa3ad", sw=7))            # wrench
-    p.append(path("M-118,-206 q8,-10 16,0", "none", stroke="#9aa3ad", sw=7))
-    p.append(path("M92,-152 L108,-200", "none", stroke="#e0b84c", sw=5))              # screwdriver
-    p.append(path("M-88,-62 c-10,-6 -10,-14 0,-18 c10,-4 10,-12 0,-18", "none", stroke="#c4ccd6", sw=4))  # spring
-    p.append(rect(84, -66, 26, 18, "#56606e", rx=3))                                  # sparking gadget
-    for dx, dy in ((118, -74), (114, -50), (124, -60)):
-        p.append(path(f"M110,-58 L{dx},{dy}", "none", stroke="#ffd23f", sw=2.5))
+    if o is None:
+        p.append(path("M-92,-150 L-110,-196", "none", stroke="#9aa3ad", sw=7))            # wrench
+        p.append(path("M-118,-206 q8,-10 16,0", "none", stroke="#9aa3ad", sw=7))
+        p.append(path("M92,-152 L108,-200", "none", stroke="#e0b84c", sw=5))              # screwdriver
+        p.append(path("M-88,-62 c-10,-6 -10,-14 0,-18 c10,-4 10,-12 0,-18", "none", stroke="#c4ccd6", sw=4))  # spring
+        p.append(rect(84, -66, 26, 18, "#56606e", rx=3))                                  # sparking gadget
+        for dx, dy in ((118, -74), (114, -50), (124, -60)):
+            p.append(path(f"M110,-58 L{dx},{dy}", "none", stroke="#ffd23f", sw=2.5))
     # big head with huge goggles
     p.append(ellipse(0, -186, 46, 40, skin))
     p.append(path("M-46,-196 L46,-196", "none", stroke="#3a2f28", sw=6))
@@ -399,7 +418,7 @@ def gubbins():
     return g(p)
 
 
-def ploom():
+def ploom(o=None):
     """Colours of a sea float-colony: a translucent blue-violet float with a pink crest,
     long deep-blue tendrils with beaded stinging clusters."""
     defs = ('<defs><linearGradient id="float" x1="0" y1="0" x2="0" y2="1">'
@@ -422,6 +441,9 @@ def ploom():
         p.append(path(f"M{s*20-8},-272 Q{s*20},-282 {s*20+8},-272", "none", sw=3))
         p.append(ellipse(s * 34, -262, 8, 5, "#c9a8ff", stroke="none"))
     p.append(path("M-10,-258 Q0,-248 10,-258", "none", sw=3))
+    if o is not None:
+        p.append(path("M-70,-304 Q0,-286 70,-304 L68,-290 Q0,-272 -68,-290 Z", o.tunic[0], sw=2))
+        p.append(path("M-68,-294 Q0,-277 68,-294", "none", stroke=o.tunic[1], sw=3))
     # translucent float with a crinkled pink crest along the top
     p.append(path("M-100,-296 C-100,-380 -40,-410 0,-410 C40,-410 100,-380 100,-296 "
                   "C60,-308 -60,-308 -100,-296 Z", "url(#float)"))
@@ -534,7 +556,7 @@ def card_body(key, name, tier, called, art, scale, dark, notes):
     tier_col = {"Minor": "#3fae6b", "Equal": "#1f8a8a", "Superior": "#b35cff"}[tier]
     p = [rect(0, 0, W, H, bg, rx=18, stroke="#00000022", sw=2)]
     if dark:
-        random.seed(hash(key) & 0xffff)
+        random.seed(sum(map(ord, key)))
         for _ in range(60):
             p.append(circle(random.uniform(10, W - 10), random.uniform(80, 570),
                             random.choice((0.8, 1.2, 1.8)), "#ffffff", stroke="none",
