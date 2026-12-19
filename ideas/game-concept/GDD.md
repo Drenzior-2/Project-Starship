@@ -158,7 +158,9 @@ late in the game, a disastrous attempt to broker peace between them. (Possible e
   seats wet, their drinks wetter and the lounge humid (a room-wide humidity dial).
 
 **Vessari**
-- **Look:** tall, slender, translucent skin, crystal "hair" that rings softly when they move.
+- **Look:** tall, slender, translucent skin, yellow crystal "hair" that rings softly when they
+  move. It grows in the classic "can I speak to the manager" cut: a stacked crown at the back,
+  short spikes on one side, a long angled sweep on the other.
 - **Joke:** artists and critics, all of them. Wildly sensitive: a sharp word cracks their hair, a
   compliment makes it chime. They write a review of everything, including their own birth.
 - **On the ship:** doctors, musicians, designers (Dr. Pell Ashvari is Vessari). As customers:
@@ -175,8 +177,9 @@ late in the game, a disastrous attempt to broker peace between them. (Possible e
   can buy cheap Gubbins parts that sometimes work brilliantly and sometimes catch fire.
 
 **Plooms**
-- **Look:** floating, soft, mushroom-cap and jellyfish shapes in pastel colours, trailing glowing
-  spores.
+- **Look:** floating, soft, mushroom-cap and jellyfish shapes in sea-float colours: a translucent
+  blue-violet float with a crinkled pink crest, long deep-blue tendrils dotted with pink stinging
+  beads (harmless, mostly), trailing glowing spores.
 - **Joke:** empaths so strong that their feelings are contagious. A happy Ploom makes the whole room
   happy; a sad one makes a Varn inspector weep into his forms.
 - **On the ship:** counsellors and welcome committees. As customers they are a **mood amplifier**:

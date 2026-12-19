@@ -315,24 +315,33 @@ def oolani():
 
 def vessari():
     skin = "#e9e0f5"
+    gold, gold_lt, gold_dk = "#ffd23f", "#fff09a", "#e0a41c"
     p = []
-    # crystal hair (behind the head first)
-    shards = [(-38, -400, -60, -470, -14, -420, "#9ee7f5"), (-20, -415, -30, -500, 4, -425, "#f5b8e6"),
-              (0, -420, 12, -512, 22, -420, "#c9b6ff"), (18, -415, 50, -490, 36, -404, "#9ee7f5"),
-              (30, -405, 78, -450, 38, -385, "#f5b8e6")]
-    for a, b, c, d, e, f, col in shards:
-        p.append(poly([(a, b), (c, d), (e, f)], col))
-        p.append(path(f"M{(a+e)/2},{(b+f)/2} L{c},{d}", "none", stroke="#ffffff", sw=1.5))
+    # yellow crystal hair in the "can I speak to the manager" cut: a tall stacked crown at
+    # the back, short spiky layers on one side, a long angled sweep on the other
+    p.append(poly([(-36, -398), (-44, -440), (-24, -472), (8, -482), (38, -466), (48, -434), (38, -398)], gold))
+    for a, b in (((-24, -472), (-10, -430)), ((8, -482), (4, -430)), ((38, -466), (18, -428))):
+        p.append(path(f"M{a[0]},{a[1]} L{b[0]},{b[1]}", "none", stroke=gold_dk, sw=2))
+    for pts in ([(34, -446), (66, -468), (44, -424)], [(38, -428), (68, -436), (42, -408)],
+                [(36, -410), (60, -408), (36, -394)], [(-8, -476), (2, -506), (16, -478)],
+                [(14, -478), (34, -500), (32, -468)]):
+        p.append(poly(pts, gold_lt))
     # a civilian designer's coat: asymmetrical, with a long scarf
-    p += body(w=34, skin=skin, tunic=("#2e2a4a", "#f5b8e6"), pants="#3d3660", cuff_rank=0, hand_r=10)
-    p.append(path("M-30,-330 L34,-330 L60,-120 L-6,-150 Z", "#3a3460"))
-    p.append(path("M-14,-340 C-40,-300 -10,-260 -30,-200 L-18,-196 C0,-250 -20,-300 8,-336 Z", "#e94f9b"))
+    p += body(w=34, skin=skin, tunic=("#24364a", "#ffd23f"), pants="#2c3e52", cuff_rank=0, hand_r=10)
+    p.append(path("M-30,-330 L34,-330 L60,-120 L-6,-150 Z", "#2e4560"))
+    p.append(path("M-14,-340 C-40,-300 -10,-260 -30,-200 L-18,-196 C0,-250 -20,-300 8,-336 Z", "#ff7a59"))
     p.append(ellipse(0, -385, 28, 40, skin, opacity="0.95"))
     p.append(path("M-20,-372 Q-10,-366 0,-370", "none", stroke="#c7bde0", sw=2))   # translucent shading
+    # front: side-swept fringe and the long angled panel down to the chin
+    p.append(poly([(-32, -430), (24, -440), (30, -420), (-2, -412), (-30, -402)], gold))
+    p.append(path("M-26,-424 L22,-432", "none", stroke="#ffffff", sw=1.5))
+    p.append(poly([(-32, -428), (-20, -412), (-28, -372), (-44, -340), (-40, -392)], gold))
+    p.append(path("M-36,-404 L-40,-352", "none", stroke=gold_dk, sw=2))
+    p.append(poly([(28, -420), (38, -398), (30, -384)], gold_lt))
     p += face(mood="critic", eye_dx=10)
     # music notes: the hair chimes
-    for x, y in ((-80, -470), (80, -500), (-95, -410)):
-        p.append(text(x, y, "&#9834;", 30, "#8a7fd1"))
+    for x, y in ((-80, -470), (80, -510), (-95, -410)):
+        p.append(text(x, y, "&#9834;", 30, "#d9a514"))
     # the review tablet
     p.append(rect(36, -244, 56, 70, "#fbf7ff", rx=6))
     p.append(text(64, -216, "&#9733;&#9733;&#9734;&#9734;&#9734;", 12, "#e0a92b"))
@@ -384,31 +393,41 @@ def gubbins():
 
 
 def ploom():
-    p = []
-    # trailing tendrils
-    for i, (x, c) in enumerate(((-50, "#c9b6ff"), (-25, "#a8ecd0"), (0, "#f5b8e6"), (25, "#c9b6ff"), (50, "#a8ecd0"))):
-        p.append(path(f"M{x},-250 C{x-20},-210 {x+20},-180 {x},-140 C{x-15},-120 {x+10},-110 {x+4},-96",
-                      "none", stroke=c, sw=9))
-        p.append(path(f"M{x},-250 C{x-20},-210 {x+20},-180 {x},-140 C{x-15},-120 {x+10},-110 {x+4},-96",
-                      "none", stroke=OL, sw=1.5, opacity="0.5"))
+    """Colours of a sea float-colony: a translucent blue-violet float with a pink crest,
+    long deep-blue tendrils with beaded stinging clusters."""
+    defs = ('<defs><linearGradient id="float" x1="0" y1="0" x2="0" y2="1">'
+            '<stop offset="0%" stop-color="#c9a8ff"/><stop offset="55%" stop-color="#8fb8ff"/>'
+            '<stop offset="100%" stop-color="#7fd6ff"/></linearGradient></defs>')
+    p = [defs]
+    # trailing tendrils with beads
+    cols = ("#2f5bd6", "#7a4fd6", "#3d7bf0", "#7a4fd6", "#2f5bd6")
+    for i, (x, c) in enumerate(zip((-50, -25, 0, 25, 50), cols)):
+        d = f"M{x},-250 C{x-20},-210 {x+20},-180 {x},-140 C{x-15},-120 {x+10},-110 {x+4},-96"
+        p.append(path(d, "none", stroke=c, sw=8))
+        p.append(path(d, "none", stroke=OL, sw=1.5, opacity="0.5"))
+        for j, y in enumerate((-224, -190, -156, -122)):
+            bx = x + (6 if j % 2 else -6)
+            p.append(circle(bx, y, 4.5, "#ff6fb5", sw=1.5))
     # soft bell body with a happy face
-    p.append(path("M-66,-300 C-70,-250 -50,-235 0,-232 C50,-235 70,-250 66,-300 Z", "#fde2ef"))
+    p.append(path("M-66,-300 C-70,-250 -50,-235 0,-232 C50,-235 70,-250 66,-300 Z", "#e3e9ff"))
     for s in (-1, 1):
         p.append(path(f"M{s*20-8},-272 Q{s*20},-282 {s*20+8},-272", "none", sw=3))
-        p.append(ellipse(s * 34, -262, 8, 5, "#f7a8c8", stroke="none"))
+        p.append(ellipse(s * 34, -262, 8, 5, "#c9a8ff", stroke="none"))
     p.append(path("M-10,-258 Q0,-248 10,-258", "none", sw=3))
-    # mushroom cap with spots
+    # translucent float with a crinkled pink crest along the top
     p.append(path("M-100,-296 C-100,-380 -40,-410 0,-410 C40,-410 100,-380 100,-296 "
-                  "C60,-308 -60,-308 -100,-296 Z", "#f78fbd"))
-    for x, y, r in ((-50, -360, 12), (0, -385, 10), (45, -350, 14), (-15, -335, 8), (75, -320, 7)):
-        p.append(ellipse(x, y, r, r * 0.8, "#fff3e0", sw=2))
+                  "C60,-308 -60,-308 -100,-296 Z", "url(#float)", opacity="0.92"))
+    p.append(path("M-74,-372 Q-60,-392 -46,-384 Q-34,-410 -18,-398 Q-4,-422 10,-404 Q26,-420 36,-396 "
+                  "Q54,-404 62,-382 Q72,-384 80,-366 Q40,-396 -74,-372 Z", "#ff6fb5"))
+    for x, y, rx, ry in ((-55, -335, 18, 8), (40, -345, 12, 6), (-10, -320, 10, 4)):
+        p.append(ellipse(x, y, rx, ry, "#ffffff", stroke="none", opacity="0.45"))
     # glowing spores
     random.seed(4)
     for _ in range(16):
         x = random.uniform(-140, 140)
         y = random.uniform(-460, -120)
-        p.append(circle(x, y, 7, "#fff6c8", stroke="none", opacity="0.35"))
-        p.append(circle(x, y, 2.5, "#fff6c8", stroke="none"))
+        p.append(circle(x, y, 7, "#bff4ff", stroke="none", opacity="0.35"))
+        p.append(circle(x, y, 2.5, "#e8fbff", stroke="none"))
     return g(p)
 
 
