@@ -5,7 +5,8 @@ Nothing here is decided; each folder is one idea, with its source files kept so 
 
 | Idea | What it is |
 |---|---|
-| [`kestrel-explorer/`](kestrel-explorer/) | An original starship design (the Kestrel-class explorer) as a parametric OpenSCAD model, with 3D-printable parts and renders. A candidate for the player ship's look. |
+| [`game-concept/`](game-concept/GDD.md) | The game concept: a 2D isometric time-management game about life aboard a starship. Play an officer (Ensign to Captain) or a civilian (tailor, bartender, barber, chef), and change ships as you go. |
+| [`kestrel-explorer/`](kestrel-explorer/) | An original starship design (the Kestrel-class explorer) as a parametric OpenSCAD model, with 3D-printable parts and renders. The first ship every player is given. |
 
 ## Platform notes
 - **PC first:** the main target.
