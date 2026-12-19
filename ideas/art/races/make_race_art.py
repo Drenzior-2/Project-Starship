@@ -317,48 +317,31 @@ def vessari():
     skin = "#e9e0f5"
     gold, gold_lt, gold_dk = "#ffd23f", "#fff09a", "#e0a41c"
     p = []
-    # yellow crystal hair in the "can I speak to the manager" cut: big stacked volume on the
-    # crown with short choppy points all round, cropped short above the ear on one side, and a
-    # long angled panel sweeping down to the chin on the other, with darker lowlight streaks
-    cx, cy = 4, -428
-    crown = [(-30, -395)]
-    tips = []
-    n = 15
-    for i in range(n + 1):
-        ang = math.radians(196 + (344 - 196) * i / n)
-        deg = 196 + (344 - 196) * i / n
-        if i % 2 == 0:
-            r = 1.0
-        else:                                          # short choppy points, longest at the back
-            r = 1.04 if deg < 240 else (1.12 if deg < 300 else 1.17)
-        lean = math.radians(7) if i % 2 else 0        # tips lean back, stacked look
-        x = cx + math.cos(ang + lean) * 50 * r
-        y = cy + math.sin(ang + lean) * 54 * r
-        crown.append((x, y))
-        if i % 2:
-            tips.append((x, y))
-    crown.append((36, -398))
-    p.append(poly(crown, gold))
-    for k, (x, y) in enumerate(tips):                  # streaks from the crown out to each point
-        sx_, sy_ = cx + (x - cx) * 0.25, cy + (y - cy) * 0.25
-        col, w = (gold_dk, 2.5) if k % 2 else ("#ffffff", 1.5)
-        p.append(path(f"M{sx_:.1f},{sy_:.1f} L{cx+(x-cx)*0.85:.1f},{cy+(y-cy)*0.85:.1f}", "none",
-                      stroke=col, sw=w))
+    # yellow crystal hair in the "can I speak to the manager" cut: a short stacked bob that
+    # hugs the head, sides angled longer to the front and reaching the jaw on both sides,
+    # a side-swept fringe and a small piecey tuft on the crown
+    p.append(path("M-24,-342 L-42,-364 Q-44,-410 -34,-436 Q-14,-454 10,-452 Q32,-446 40,-424 "
+                  "Q44,-392 42,-364 L24,-342 Z", gold))
+    # piecey tuft: a few thin, uneven strands leaning back
+    for bx, tx, ty in ((-6, -14, -470), (0, -2, -486), (8, 14, -480), (14, 30, -472), (20, 42, -460)):
+        p.append(poly([(bx - 4, -448), (tx, ty), (bx + 5, -449)], gold_lt, sw=2))
     # a civilian designer's coat: asymmetrical, with a long scarf
     p += body(w=34, skin=skin, tunic=("#24364a", "#ffd23f"), pants="#2c3e52", cuff_rank=0, hand_r=10)
     p.append(path("M-30,-330 L34,-330 L60,-120 L-6,-150 Z", "#2e4560"))
     p.append(path("M-14,-340 C-40,-300 -10,-260 -30,-200 L-18,-196 C0,-250 -20,-300 8,-336 Z", "#ff7a59"))
     p.append(ellipse(0, -385, 28, 40, skin, opacity="0.95"))
     p.append(path("M-20,-372 Q-10,-366 0,-370", "none", stroke="#c7bde0", sw=2))   # translucent shading
-    # front: a side-swept fringe ending in pointed locks, and the long angled panel to the chin
-    p.append(poly([(-38, -432), (-22, -414), (-24, -382), (-30, -356), (-46, -334), (-42, -372),
-                   (-48, -404)], gold))
-    p.append(path("M-38,-412 L-40,-352", "none", stroke=gold_dk, sw=2))
-    p.append(path("M-31,-408 L-33,-368", "none", stroke="#ffffff", sw=1.5))
-    p.append(poly([(32, -416), (24, -446), (2, -454), (-24, -448), (-40, -430), (-36, -398),
-                   (-28, -414), (-20, -400), (-12, -418), (-4, -408), (6, -424), (20, -418)], gold))
-    for d, col, w in (("M18,-444 L-30,-410", gold_dk, 2.5), ("M24,-432 L-14,-416", "#ffffff", 1.5),
-                      ("M4,-450 L-34,-420", "#ffffff", 1.5), ("M28,-424 L2,-420", gold_dk, 2)):
+    # front: angled side pieces hugging the cheeks, longest at the front (pointing to the chin)
+    for x, top in ((-1, -420), (1, -414)):
+        p.append(poly([(x * 30, top), (x * 22, top + 12), (x * 19, -376), (x * 22, -344),
+                       (x * 41, -362), (x * 38, -394)], gold))
+        p.append(path(f"M{x*30},-404 Q{x*26},-372 {x*25},-352", "none", stroke=gold_dk, sw=2))
+        p.append(path(f"M{x*36},-392 L{x*36},-364", "none", stroke="#ffffff", sw=1.5))
+    # side-swept fringe from a part on the right
+    p.append(poly([(26, -432), (16, -448), (-8, -450), (-28, -440), (-34, -420), (-31, -404),
+                   (-18, -414), (-2, -424), (14, -430)], gold))
+    for d, col, w in (("M16,-444 L-26,-416", gold_dk, 2.5), ("M8,-447 L-28,-426", "#ffffff", 1.5),
+                      ("M22,-436 L-8,-422", "#ffffff", 1.5)):
         p.append(path(d, "none", stroke=col, sw=w))
     p += face(mood="critic", eye_dx=10)
     # music notes: the hair chimes
