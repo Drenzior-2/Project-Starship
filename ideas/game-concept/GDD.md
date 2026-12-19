@@ -159,9 +159,9 @@ late in the game, a disastrous attempt to broker peace between them. (Possible e
 
 **Vessari**
 - **Look:** tall, slender, translucent skin, yellow crystal "hair" that rings softly when they
-  move. It grows in the classic "can I speak to the manager" cut: a short stacked bob that hugs
-  the head, angled sides reaching the jaw on both sides (longer at the front), a side-swept
-  fringe and a piecey tuft on the crown.
+  move. It grows in the classic "can I speak to the manager" cut: a short stacked bob, short at the
+  back (it stops at ear level), with long front pieces on both sides that curve in to a point at
+  the jaw, a side-swept fringe and a small piecey flick on the crown.
 - **Joke:** artists and critics, all of them. Wildly sensitive: a sharp word cracks their hair, a
   compliment makes it chime. They write a review of everything, including their own birth.
 - **On the ship:** doctors, musicians, designers (Dr. Pell Ashvari is Vessari). As customers:

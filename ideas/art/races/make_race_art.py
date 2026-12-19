@@ -320,10 +320,12 @@ def vessari():
     # yellow crystal hair in the "can I speak to the manager" cut: a short stacked bob that
     # hugs the head, sides angled longer to the front and reaching the jaw on both sides,
     # a side-swept fringe and a small piecey tuft on the crown
-    p.append(path("M-24,-342 L-42,-364 Q-44,-410 -34,-436 Q-14,-454 10,-452 Q32,-446 40,-424 "
-                  "Q44,-392 42,-364 L24,-342 Z", gold))
+    # short at the back: the stacked crown stops at about ear level, darker underneath
+    p.append(path("M-36,-384 Q-48,-414 -34,-438 Q-14,-456 10,-454 Q34,-448 44,-424 Q50,-402 38,-384 "
+                  "Q0,-394 -36,-384 Z", gold))
+    p.append(path("M-38,-392 Q0,-402 40,-392", "none", stroke=gold_dk, sw=3))
     # piecey tuft: a few thin, uneven strands leaning back
-    for bx, tx, ty in ((-6, -14, -470), (0, -2, -486), (8, 14, -480), (14, 30, -472), (20, 42, -460)):
+    for bx, tx, ty in ((-4, -8, -466), (4, 6, -474), (12, 22, -468), (20, 36, -458)):
         p.append(poly([(bx - 4, -448), (tx, ty), (bx + 5, -449)], gold_lt, sw=2))
     # a civilian designer's coat: asymmetrical, with a long scarf
     p += body(w=34, skin=skin, tunic=("#24364a", "#ffd23f"), pants="#2c3e52", cuff_rank=0, hand_r=10)
@@ -331,12 +333,12 @@ def vessari():
     p.append(path("M-14,-340 C-40,-300 -10,-260 -30,-200 L-18,-196 C0,-250 -20,-300 8,-336 Z", "#ff7a59"))
     p.append(ellipse(0, -385, 28, 40, skin, opacity="0.95"))
     p.append(path("M-20,-372 Q-10,-366 0,-370", "none", stroke="#c7bde0", sw=2))   # translucent shading
-    # front: angled side pieces hugging the cheeks, longest at the front (pointing to the chin)
-    for x, top in ((-1, -420), (1, -414)):
-        p.append(poly([(x * 30, top), (x * 22, top + 12), (x * 19, -376), (x * 22, -344),
-                       (x * 41, -362), (x * 38, -394)], gold))
-        p.append(path(f"M{x*30},-404 Q{x*26},-372 {x*25},-352", "none", stroke=gold_dk, sw=2))
-        p.append(path(f"M{x*36},-392 L{x*36},-364", "none", stroke="#ffffff", sw=1.5))
+    # front: the long pieces, curving in under the cheeks to a point at the jaw
+    for x in (-1, 1):
+        p.append(path(f"M{x*31},-420 Q{x*21},-410 {x*20},-386 Q{x*19},-362 {x*13},-343 "
+                      f"Q{x*33},-350 {x*39},-376 Q{x*43},-402 {x*31},-420 Z", gold))
+        p.append(path(f"M{x*31},-406 Q{x*32},-370 {x*20},-350", "none", stroke=gold_dk, sw=2))
+        p.append(path(f"M{x*37},-396 Q{x*36},-374 {x*30},-360", "none", stroke="#ffffff", sw=1.5))
     # side-swept fringe from a part on the right
     p.append(poly([(26, -432), (16, -448), (-8, -450), (-28, -440), (-34, -420), (-31, -404),
                    (-18, -414), (-2, -424), (14, -430)], gold))
