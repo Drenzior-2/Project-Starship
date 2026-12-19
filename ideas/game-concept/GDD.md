@@ -43,6 +43,9 @@ warrior race, the godlike beings...), never at one specific franchise's species.
 and jokes are our own. A race that starts to look like a renamed copy of a famous alien gets
 redesigned.
 
+**Concept art:** [`../art/races/`](../art/races/README.md) (every race on one sheet, plus the
+playable races side by side to scale).
+
 ### The galaxy at a glance
 | Tier | Race | Everyone calls them | Politics | Trope they poke fun at |
 |---|---|---|---|---|
