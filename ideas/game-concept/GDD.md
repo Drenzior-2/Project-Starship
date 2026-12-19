@@ -184,9 +184,32 @@ late in the game, a disastrous attempt to broker peace between them. (Possible e
 - **Customers:** each race has its own patience, tips and special requests in each trade.
 - **Crew:** each race leans to some divisions (Space Elves to Science, Thrumm to Engineering...),
   and NPC helpers of a race carry its quirks.
-- **Playable races:** open question. Humans only at first is simplest; later, letting the player
-  be a Space Elf ensign (slow but brilliant) or a Kett bartender (fast but chaotic) would change how
-  a career plays.
+
+### Playable races
+*Decided (by the user):* the player can be any of the other races, not only human. Each race
+plays differently: a perk, a drawback and a few race-only moments. Nine are playable: humans, the
+three equal races and the five minor races. The two superior races are not (a Luminous ensign
+would just rewrite the shift; maybe a secret joke unlock later).
+
+| Race | Perk | Drawback | Plays like |
+|---|---|---|---|
+| **Human** | no weak spots; every NPC treats you neutrally | no special trick | the balanced default |
+| **Space Elf** | precision: perfect-quality tasks score double | moves and works slowly; urgent timers hurt | slow, careful, high scores |
+| **Varn** | officials and inspectors obey you; alerts don't scare you | every shift starts with paperwork tasks | order and forms |
+| **Thrumm** | repairs and heavy lifting are fast; machines break less near you | rushing customers or patients upsets them | strong engineer, bad at haste |
+| **Kett** | fastest mover; long combo chains | tasks lose quality if you rush them all; chatty NPCs stop you | speedrunner chaos |
+| **Oolani** | calm aura: customers near you wait longer | needs to "hydrate" (a water station visit every so often) | steady and patient |
+| **Vessari** | style: beautiful work earns extra reputation and tips | criticism cracks your hair (a mood meter that slows you) | artist, high risk, high reward |
+| **Gubbins** | can rig a broken station to work (sometimes) and has four arms (carry four items) | rigged things may catch fire | improviser |
+| **Ploom** | your mood spreads: a happy Ploom calms the whole room | a bad moment spreads too; floats, so cannot use some stations | mood manager |
+
+- **Race meets career:** every race can take every career; the perks make some pairings easy
+  (Thrumm engineer) and some a challenge (Space Elf on Red Alert, Kett tailor). Some NPC lines and
+  side missions depend on your race (a Varn officer gets asked to stamp things; a Space Elf ensign
+  gets visited by an 800-year-old aunt).
+- **Character creation:** pick race, then career, then looks (colours, hair or crest or feathers,
+  uniform cut). Each race gets its own walk and idle animations in the isometric view.
+- **MVP:** humans plus one other race (Space Elves are the obvious pick) to prove the perk system.
 
 ## Choosing a life
 At the start you pick **Officer** or **Civilian**. A save holds one character, and you can
@@ -312,7 +335,7 @@ tooling, licence cost and terms) or a custom engine (not worth it for this).
 
 ## First playable (MVP)
 Aboard the Kestrel only (ship changes come after the MVP). One deck (the observation lounge plus one engineering room), **two careers**: Engineering
-Ensign and Bartender, 10 shifts each, one 3-shift mission where they meet (a Varn inspection
+Ensign and Bartender, playable as a human or a Space Elf, 10 shifts each, one 3-shift mission where they meet (a Varn inspection
 that needs both a tidy engine room and a perfect drink). Stars, a promotion to Lieutenant (j.g.)
 and one shop upgrade. PC build only; touch-friendly UI.
 
@@ -324,6 +347,5 @@ and one shop upgrade. PC build only; touch-friendly UI.
 5. Can a player switch careers (e.g. a bartender who joins the Service)?
 6. How comedic? Mostly light with serious missions, or full comedy?
 7. Fail states: can a shift be failed outright, or only scored low?
-8. Playable races: humans only, or can the player be one of the other races too?
-9. Ship changes: is the first transfer the player's choice, or a story moment (the *Wayfarer*
+8. Ship changes: is the first transfer the player's choice, or a story moment (the *Wayfarer*
    is decommissioned, damaged, or sent somewhere you cannot follow)?
