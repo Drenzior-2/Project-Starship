@@ -30,14 +30,163 @@ a concept, divisions such as engineering and medical. When in doubt, invent our 
   sends ships out to chart, make contact and help.
 - **Out there:** independent colonies, odd anomalies, traders, and one prickly rival power, the
   **Varn Hegemony** (proud, bureaucratic, honour-bound to paperwork).
-- **Crew species (first ideas):**
-  | Species | Look | Gameplay hook |
-  |---|---|---|
-  | Humans | as you'd expect | the baseline |
-  | **Vessari** | tall, slender, crystal "hair" that rings softly | barbers need a tuning fork, not scissors |
-  | **Thrumm** | stout, stone-grey, speak in rumbles | love heavy food, hate fast service |
-  | **Oolani** | amphibious, gill frills | need their drinks wet *and* their seats wet |
-  | **Kett** | small, feathered, very fast talkers | impatient customers; short timers, big tips |
+- **Who lives out there:** humans plus ten other races; see "Races" below.
+
+## Races
+*Decided (by the user):* the races are a **parody** of classic space-TV aliens. Ten races besides
+humans: **5 minor races** (small galactic players), **3 equal races** (as strong as humans) and
+**2 superior races** (far stronger, and locked in a war with each other). One of them is the
+pointy-eared **Space Elves**.
+
+**How the parody works:** each race pokes fun at a *genre trope* (the smug ancient race, the
+warrior race, the godlike beings...), never at one specific franchise's species. Names, looks
+and jokes are our own. A race that starts to look like a renamed copy of a famous alien gets
+redesigned.
+
+### The galaxy at a glance
+| Tier | Race | Everyone calls them | Politics | Trope they poke fun at |
+|---|---|---|---|---|
+| Superior | **The Luminous** | "the Glowy Ones" | at war with the Monolith Kings | the bored, godlike energy beings |
+| Superior | **The Monolith Kings** | "the Rocks" | at war with the Luminous | the vast, ancient, unknowable intelligence |
+| Equal | **Space Elves** (they hate the name) | Space Elves | Concord co-founders | the smug, superior, long-lived race |
+| Equal | **Varn Hegemony** | the Varn | rival power | the proud warrior empire |
+| Equal | **Thrumm** | Thrumm | Concord members | the gruff, hardy engineer-miners |
+| Minor | **Kett** | Kett | Concord members | the fast-talking, hyperactive sidekick race |
+| Minor | **Oolani** | Oolani | independent, friendly | the serene water-planet mystics |
+| Minor | **Vessari** | Vessari | Concord members | the delicate, artsy, overly sensitive race |
+| Minor | **Gubbins** | Gubbins | independent, sells to everyone | the junk-tech scavengers |
+| Minor | **Plooms** | Plooms | independent, everyone's guests | the empath race (turned up to eleven) |
+
+Humans sit in the middle: as strong as the three equal races, ignored by the two superior ones,
+and quietly needed by the five minor ones.
+
+### The war of the superior races
+The Luminous and the Monolith Kings have been at war for about 40,000 years. Nobody, including
+them, remembers how it started. The leading theory is that the Luminous told a joke, and the
+Monolith Kings, who think one thought per century, are still working out whether it was an
+insult. Their battles are so large that, to everyone else, they look like **weather**: gravity
+storms, sudden nebulae, a moon that is now two moons. Ships plot routes around "the front" the
+way sailors avoid hurricane season.
+
+Gameplay: war weather sets the shift modifiers (lights flicker, gravity goes light, the lounge
+tilts). Missions include rescuing ships caught in the crossfire, cleaning up glowing debris, and,
+late in the game, a disastrous attempt to broker peace between them. (Possible endgame, open.)
+
+### Superior races
+
+**The Luminous** ("the Glowy Ones")
+- **Look:** shapes of living light that take whatever form they think will impress you, usually
+  badly (a giant glowing hand, a cloud with a face, a guess at what a human looks like with three
+  elbows).
+- **Joke:** they gave up their bodies millions of years ago to become beings of pure thought, and
+  kept every bit of their ego. They speak in booming riddles, call other races "little ones" and
+  treat ships like toys. Secretly bored out of their minds.
+- **On the ship:** they never join a crew. They show up uninvited, freeze time in the lounge and
+  ask the bartender what "a beverage" is. A satisfied Luminous leaves a blessing (a shift buff);
+  an annoyed one turns the bar into a forest for one shift.
+- **Missions:** tests of worth nobody asked for; a Luminous child who has "borrowed" the ship.
+
+**The Monolith Kings** ("the Rocks")
+- **Look:** mountain-sized black crystal shapes drifting through space; their "faces" are slow
+  ripples of light across their surfaces.
+- **Joke:** they are unthinkably wise and unthinkably slow. A greeting takes a week. A whole
+  ship's crew can retire while waiting for one to finish a sentence. They regard the Luminous as
+  "noisy".
+- **On the ship:** never aboard (they would not fit). Talking to one is a special level: you keep
+  the ship parked and the crew busy for a "conversation" lasting many shifts, then decode the
+  one word they said.
+- **Missions:** relay a message across generations; a pebble that fell off a Monolith King turns
+  out to be its child.
+
+### Equal races
+
+**Space Elves** (their own name is 41 syllables long and changes with the season)
+- **Look:** tall, graceful, pointed ears, long flowing hair, robes that somehow move in a breeze
+  inside a starship. Faint shimmer.
+- **Joke:** they live for about 3,000 years, so they do everything slowly and look down on
+  everyone who doesn't. Elegant, ancient and insufferably polite; they compliment you in a way that
+  hurts. They insist they are pure reason, then spend four hours choosing a teacup. They hate being
+  called "Space Elves"; everyone calls them Space Elves.
+- **Politics:** co-founders of the Concord of Worlds, and they never let anyone forget it.
+- **On the ship:** excellent science officers and diplomats, terrible at anything urgent (Red
+  Alert is "a suggestion"). As customers: the **barber** must not touch the ears (instant fail);
+  the **tailor**'s robes must flow "correctly" (a pattern mini-game); the **chef** gets orders
+  that take three shifts to finish but tip in rare herbs; the **bartender** pours wine that must
+  "breathe" for exactly 200 years (a synthesiser shortcut is noticed, and judged).
+- **Missions:** a Space Elf ambassador's 800th birthday; an elf ensign who is "only" 90 and is
+  treated like a toddler by her family.
+
+**Varn Hegemony** (the Varn)
+- **Look:** broad, armour-plated, horned, tusked; ceremonial armour covered in rubber stamps.
+- **Joke:** a proud warrior race whose honour code was written by its bureaucrats. Every battle
+  needs a permit, every insult needs a form in triplicate, and a duel can be lost on a technicality.
+  They are fearsome, loud and very, very thorough.
+- **Politics:** rivals of the Concord. Their border is the frontier of the Bastion-class patrols.
+- **On the ship:** visiting inspectors, defectors, exchange officers (there is a Varn exchange
+  officer who files a complaint about everything, all of which turn out to be valid). As
+  customers: the **chef** serves food that must be "properly declared"; the **bartender** must
+  stamp each drink; the **barber** trims horns; the **tailor** sews stamp-pockets into armour.
+- **Missions:** a Varn inspection (the MVP mission); a war almost started by a missing form.
+
+**Thrumm**
+- **Look:** short, stout, stone-grey skin with mineral flecks; they rumble rather than speak (the
+  game shows subtitles that are clearly shortened).
+- **Joke:** gruff, stubborn and practical. Every Thrumm is an engineer, a miner or both, and they
+  all think the ship is held together wrong. They talk to machines, and the machines seem to agree.
+- **Politics:** Concord members; they built half its shipyards and remind people at every meal.
+- **On the ship:** the best engineers, the worst patients. As customers: heavy food served slowly
+  (fast service is rude); drinks with gravel; the **barber** uses a chisel.
+- **Missions:** a Thrumm family reunion in the engine room; a mining colony on strike.
+
+### Minor races
+
+**Kett**
+- **Look:** small, brightly feathered, beaked, always moving.
+- **Joke:** they live fast (about 30 years) and talk faster. They finish your sentences, then
+  their own, then start the next topic. Excellent traders, couriers and gossips.
+- **On the ship:** quartermasters, messengers, deck crew. Impatient customers: short timers, big
+  tips. The **barber** does feather preening; the **tailor** makes outfits with wing slits.
+
+**Oolani**
+- **Look:** amphibious, smooth blue-green skin, gill frills, large calm eyes.
+- **Joke:** serene water-planet mystics whose ancient wisdom mostly concerns humidity. Every
+  answer is "flow like the tide", including to engineering questions.
+- **On the ship:** medics, navigators (they feel currents in space). As customers: they need their
+  seats wet, their drinks wetter and the lounge humid (a room-wide humidity dial).
+
+**Vessari**
+- **Look:** tall, slender, translucent skin, crystal "hair" that rings softly when they move.
+- **Joke:** artists and critics, all of them. Wildly sensitive: a sharp word cracks their hair, a
+  compliment makes it chime. They write a review of everything, including their own birth.
+- **On the ship:** doctors, musicians, designers (Dr. Pell Ashvari is Vessari). As customers:
+  the **barber** tunes their hair with a tuning fork; a bad meal earns a public review that
+  lowers the shop's reputation.
+
+**Gubbins**
+- **Look:** small, round-eyed, four-armed, wearing more bolted-on gadgets than clothes.
+- **Joke:** scavengers who are extremely proud of technology that does not work. Their ships are
+  other people's ships glued together. "Upgrade" is their word for "hit it with a wrench".
+- **Politics:** independent; they sell spare parts to both sides of every conflict, including the
+  superior races' war (they collect the debris).
+- **On the ship:** the junk trader on the promenade; stowaways in the cargo bay. Engineering shifts
+  can buy cheap Gubbins parts that sometimes work brilliantly and sometimes catch fire.
+
+**Plooms**
+- **Look:** floating, soft, mushroom-cap and jellyfish shapes in pastel colours, trailing glowing
+  spores.
+- **Joke:** empaths so strong that their feelings are contagious. A happy Ploom makes the whole room
+  happy; a sad one makes a Varn inspector weep into his forms.
+- **On the ship:** counsellors and welcome committees. As customers they are a **mood amplifier**:
+  serve a Ploom well and every customer in the room gets more patient; serve one badly and the room
+  turns. Also why the air filters need cleaning after every party.
+
+### Races in gameplay (summary)
+- **Customers:** each race has its own patience, tips and special requests in each trade.
+- **Crew:** each race leans to some divisions (Space Elves to Science, Thrumm to Engineering...),
+  and NPC helpers of a race carry its quirks.
+- **Playable races:** open question. Humans only at first is simplest; later, letting the player
+  be a Space Elf ensign (slow but brilliant) or a Kett bartender (fast but chaotic) would change how
+  a career plays.
 
 ## Choosing a life
 At the start you pick **Officer** or **Civilian**. A save holds one character, and you can
@@ -175,5 +324,6 @@ and one shop upgrade. PC build only; touch-friendly UI.
 5. Can a player switch careers (e.g. a bartender who joins the Service)?
 6. How comedic? Mostly light with serious missions, or full comedy?
 7. Fail states: can a shift be failed outright, or only scored low?
-8. Ship changes: is the first transfer the player's choice, or a story moment (the *Wayfarer*
+8. Playable races: humans only, or can the player be one of the other races too?
+9. Ship changes: is the first transfer the player's choice, or a story moment (the *Wayfarer*
    is decommissioned, damaged, or sent somewhere you cannot follow)?
