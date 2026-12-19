@@ -273,7 +273,8 @@ layouts, crew, species mix, mission types and music, so a move feels like a new 
 - **What stays behind:** the shop fittings and the room layout. Each ship's rooms are its own.
 - **Returning:** you can visit or go back to old ships; they change while you are away.
 
-**Ship classes (first ideas, all original designs, to be drawn):**
+**Ship classes (first ideas, all original designs; concept art in
+[`../art/ships/`](../art/ships/README.md), which also has a ship for each race):**
 | Class | Role | Feels like | Unlocks around |
 |---|---|---|---|
 | **Kestrel** | small explorer | close-knit crew, odd anomalies, first contacts | start |
