@@ -317,27 +317,49 @@ def vessari():
     skin = "#e9e0f5"
     gold, gold_lt, gold_dk = "#ffd23f", "#fff09a", "#e0a41c"
     p = []
-    # yellow crystal hair in the "can I speak to the manager" cut: a tall stacked crown at
-    # the back, short spiky layers on one side, a long angled sweep on the other
-    p.append(poly([(-36, -398), (-44, -440), (-24, -472), (8, -482), (38, -466), (48, -434), (38, -398)], gold))
-    for a, b in (((-24, -472), (-10, -430)), ((8, -482), (4, -430)), ((38, -466), (18, -428))):
-        p.append(path(f"M{a[0]},{a[1]} L{b[0]},{b[1]}", "none", stroke=gold_dk, sw=2))
-    for pts in ([(34, -446), (66, -468), (44, -424)], [(38, -428), (68, -436), (42, -408)],
-                [(36, -410), (60, -408), (36, -394)], [(-8, -476), (2, -506), (16, -478)],
-                [(14, -478), (34, -500), (32, -468)]):
-        p.append(poly(pts, gold_lt))
+    # yellow crystal hair in the "can I speak to the manager" cut: big stacked volume on the
+    # crown with short choppy points all round, cropped short above the ear on one side, and a
+    # long angled panel sweeping down to the chin on the other, with darker lowlight streaks
+    cx, cy = 4, -428
+    crown = [(-30, -395)]
+    tips = []
+    n = 15
+    for i in range(n + 1):
+        ang = math.radians(196 + (344 - 196) * i / n)
+        deg = 196 + (344 - 196) * i / n
+        if i % 2 == 0:
+            r = 1.0
+        else:                                          # short choppy points, longest at the back
+            r = 1.04 if deg < 240 else (1.12 if deg < 300 else 1.17)
+        lean = math.radians(7) if i % 2 else 0        # tips lean back, stacked look
+        x = cx + math.cos(ang + lean) * 50 * r
+        y = cy + math.sin(ang + lean) * 54 * r
+        crown.append((x, y))
+        if i % 2:
+            tips.append((x, y))
+    crown.append((36, -398))
+    p.append(poly(crown, gold))
+    for k, (x, y) in enumerate(tips):                  # streaks from the crown out to each point
+        sx_, sy_ = cx + (x - cx) * 0.25, cy + (y - cy) * 0.25
+        col, w = (gold_dk, 2.5) if k % 2 else ("#ffffff", 1.5)
+        p.append(path(f"M{sx_:.1f},{sy_:.1f} L{cx+(x-cx)*0.85:.1f},{cy+(y-cy)*0.85:.1f}", "none",
+                      stroke=col, sw=w))
     # a civilian designer's coat: asymmetrical, with a long scarf
     p += body(w=34, skin=skin, tunic=("#24364a", "#ffd23f"), pants="#2c3e52", cuff_rank=0, hand_r=10)
     p.append(path("M-30,-330 L34,-330 L60,-120 L-6,-150 Z", "#2e4560"))
     p.append(path("M-14,-340 C-40,-300 -10,-260 -30,-200 L-18,-196 C0,-250 -20,-300 8,-336 Z", "#ff7a59"))
     p.append(ellipse(0, -385, 28, 40, skin, opacity="0.95"))
     p.append(path("M-20,-372 Q-10,-366 0,-370", "none", stroke="#c7bde0", sw=2))   # translucent shading
-    # front: side-swept fringe and the long angled panel down to the chin
-    p.append(poly([(-32, -430), (24, -440), (30, -420), (-2, -412), (-30, -402)], gold))
-    p.append(path("M-26,-424 L22,-432", "none", stroke="#ffffff", sw=1.5))
-    p.append(poly([(-32, -428), (-20, -412), (-28, -372), (-44, -340), (-40, -392)], gold))
-    p.append(path("M-36,-404 L-40,-352", "none", stroke=gold_dk, sw=2))
-    p.append(poly([(28, -420), (38, -398), (30, -384)], gold_lt))
+    # front: a side-swept fringe ending in pointed locks, and the long angled panel to the chin
+    p.append(poly([(-38, -432), (-22, -414), (-24, -382), (-30, -356), (-46, -334), (-42, -372),
+                   (-48, -404)], gold))
+    p.append(path("M-38,-412 L-40,-352", "none", stroke=gold_dk, sw=2))
+    p.append(path("M-31,-408 L-33,-368", "none", stroke="#ffffff", sw=1.5))
+    p.append(poly([(32, -416), (24, -446), (2, -454), (-24, -448), (-40, -430), (-36, -398),
+                   (-28, -414), (-20, -400), (-12, -418), (-4, -408), (6, -424), (20, -418)], gold))
+    for d, col, w in (("M18,-444 L-30,-410", gold_dk, 2.5), ("M24,-432 L-14,-416", "#ffffff", 1.5),
+                      ("M4,-450 L-34,-420", "#ffffff", 1.5), ("M28,-424 L2,-420", gold_dk, 2)):
+        p.append(path(d, "none", stroke=col, sw=w))
     p += face(mood="critic", eye_dx=10)
     # music notes: the hair chimes
     for x, y in ((-80, -470), (80, -510), (-95, -410)):
@@ -409,14 +431,15 @@ def ploom():
             bx = x + (6 if j % 2 else -6)
             p.append(circle(bx, y, 4.5, "#ff6fb5", sw=1.5))
     # soft bell body with a happy face
-    p.append(path("M-66,-300 C-70,-250 -50,-235 0,-232 C50,-235 70,-250 66,-300 Z", "#e3e9ff"))
+    p.append(path("M-66,-322 L-66,-300 C-70,-250 -50,-235 0,-232 C50,-235 70,-250 66,-300 L66,-322 Z",
+                  "#e3e9ff"))
     for s in (-1, 1):
         p.append(path(f"M{s*20-8},-272 Q{s*20},-282 {s*20+8},-272", "none", sw=3))
         p.append(ellipse(s * 34, -262, 8, 5, "#c9a8ff", stroke="none"))
     p.append(path("M-10,-258 Q0,-248 10,-258", "none", sw=3))
     # translucent float with a crinkled pink crest along the top
     p.append(path("M-100,-296 C-100,-380 -40,-410 0,-410 C40,-410 100,-380 100,-296 "
-                  "C60,-308 -60,-308 -100,-296 Z", "url(#float)", opacity="0.92"))
+                  "C60,-308 -60,-308 -100,-296 Z", "url(#float)"))
     p.append(path("M-74,-372 Q-60,-392 -46,-384 Q-34,-410 -18,-398 Q-4,-422 10,-404 Q26,-420 36,-396 "
                   "Q54,-404 62,-382 Q72,-384 80,-366 Q40,-396 -74,-372 Z", "#ff6fb5"))
     for x, y, rx, ry in ((-55, -335, 18, 8), (40, -345, 12, 6), (-10, -320, 10, 4)):
