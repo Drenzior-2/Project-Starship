@@ -219,6 +219,7 @@ const REP_TIME = { ale: 1.4, wine: 1.6, cocktail: 2.2, rock: 2.6, glass: 1.2 };
 // working replicators per bar shift; in a shift before an increase, Chief Teel repairs the next one
 const REPS = [1, 2, 2, 3, 3, 3, 4, 4, 4, 4];
 // patrons wait in line by the door when every table is taken; their patience runs at half speed
+const DRINK_TIME = 3.5;            // seconds a seated customer spends on their drink
 const LINE_MAX = 4, LINE_RATE = 0.5, STORM_LIMIT = 2;
 const LINE_SPOTS = [[9.4, 5.9], [9.4, 7.0], [8.3, 7.6], [7.2, 7.6]];
 
@@ -538,6 +539,22 @@ function arrive() {
       if (full) { toast("Hands full", ...s.use, "#d94a3a"); return nextAction(); }
       return startWork(0.3, () => { tb.dirty = false; p.hands.push("glass"); sfx.pick(); }, s);
     }
+    const c = tb.cust;
+    // still drinking: wait for the glass, then take it
+    if (c && c.state === "drink" && !c.needStamp && G.cfg.career === "bar") {
+      if (full) { toast("Hands full", ...s.use, "#d94a3a"); return nextAction(); }
+      p.work = { t: 0, time: Math.max(0.1, DRINK_TIME - c.t), wait: true, item: "glass", st: id,
+        until: () => tb.dirty || tb.cust !== c,
+        fn: () => { if (tb.dirty && p.hands.length < carryMax()) { tb.dirty = false; p.hands.push("glass"); sfx.pick(); } } };
+      return;
+    }
+    // just sat down or still deciding: wait for the order, then take it
+    if (c && (c.state === "walk" || c.state === "decide") && G.cfg.career === "bar") {
+      p.work = { t: 0, time: c.state === "decide" ? Math.max(0.1, CUST[c.race].decide - c.t) : 2, wait: true, item: "order", st: id,
+        until: () => G.tasks.some(t => t.st === id) || tb.cust !== c,
+        fn: () => { if (G.tasks.some(t => t.st === id)) { p.queue.unshift(id); arrive(); } } };
+      return;
+    }
   }
   nextAction();
 }
@@ -718,7 +735,7 @@ function update(dt) {
         if (c.state === "walk") { c.state = "decide"; c.t = 0; }
         else c.gone = true; }
     } else if (c.state === "decide" && c.t >= CUST[c.race].decide) { c.state = "wait"; addOrder(c); }
-    else if (c.state === "drink" && !c.needStamp && c.t >= 3.5) {
+    else if (c.state === "drink" && !c.needStamp && c.t >= DRINK_TIME) {
       c.state = "leave"; G.tables[c.table].dirty = true; G.tables[c.table].cust = null; c.table = null;
     }
   }
@@ -738,7 +755,7 @@ function update(dt) {
   const p = G.p;
   if (p.work) {
     p.work.t += dt;
-    if (p.work.t >= p.work.time) { const fn = p.work.fn; p.work = null; fn(); nextAction(); }
+    if (p.work.until ? p.work.until() || p.work.t > 30 : p.work.t >= p.work.time) { const fn = p.work.fn; p.work = null; fn(); nextAction(); }
   } else if (p.path.length) {
     const [tx, ty] = p.path[0], dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy), sp = G.speed * dt;
     if (Math.abs(dx - dy) > 0.01) p.face = dx - dy > 0 ? 1 : -1;
