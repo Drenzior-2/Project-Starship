@@ -547,10 +547,12 @@ function useRep(id, s) {
   const full = () => p.hands.length >= carryMax();
   const collect = () => {
     if (r.state !== "ready") return;
-    if (full()) { toast("Hands full", ...s.use, "#d94a3a"); return; }
-    p.hands.push(r.item); r.state = "idle"; r.item = null; sfx.pick();
+    const items = r.items || [r.item];
+    while (items.length && !full()) p.hands.push(items.shift());
+    if (items.length) { toast("Hands full", ...s.use, "#d94a3a"); r.items = items; r.item = items[0]; return; }
+    r.state = "idle"; r.item = null; r.items = null; sfx.pick();
   };
-  const waitThen = fn => { p.work = { t: 0, time: Math.max(0.05, r.time - r.t + 0.05), fn, st: id, wait: true, item: r.item }; };
+  const waitThen = fn => { p.work = { t: 0, time: Math.max(0.05, r.time - r.t + 0.05), fn, st: id, wait: true, item: r.item, items: (r.items || [r.item]).slice() }; };
   if (r.state === "off") { toast(G.fix === id ? "Under repair" : "Offline", ...s.use, "#d94a3a"); return nextAction(); }
   if (r.state === "ready") { if (full()) { toast("Hands full", ...s.use, "#d94a3a"); return nextAction(); } return startWork(0.2, collect, s); }
   if (r.state === "make") return waitThen(collect);
@@ -560,11 +562,16 @@ function useRep(id, s) {
   const disposable = h => h === "glass" || unwanted(h);
   if (!p.hands.some(h => h.startsWith("ord:") || disposable(h))) { toast("Bring an order or an empty glass", ...s.use, "#6b6480"); return nextAction(); }
   startWork(0.3, () => {
-    const i = p.hands.findIndex(h => h.startsWith("ord:"));
+    const orders = p.hands.filter(h => h.startsWith("ord:"));
     r.t = 0;
-    if (i >= 0) {
-      const h = p.hands.splice(i, 1)[0];
-      r.state = "make"; r.item = h.slice(4); r.time = REP_TIME[r.item] * G.repMul; sfx.beamIn();
+    if (orders.length) {                 // every order you carry replicates at once; the slowest drink sets the time
+      p.hands = p.hands.filter(h => !h.startsWith("ord:"));
+      // glasses and unwanted drinks you carry are beamed away in the same go
+      const gone = p.hands.filter(disposable); p.hands = p.hands.filter(h => !disposable(h));
+      r.out = gone; r.outTime = REP_TIME.glass * G.repMul;
+      if (gone.length) { setTimeout(sfx.beamOut, 120); const gl = gone.filter(h => h === "glass").length; if (gl) addScore(10 * gl, s, false, 1, "Glasses beamed away", gl); }
+      r.items = orders.map(h => h.slice(4)); r.item = r.items[0]; r.state = "make";
+      r.time = Math.max(...r.items.map(d => REP_TIME[d])) * G.repMul; sfx.beamIn();
       waitThen(collect);
     } else {                             // one command beams away every glass and unwanted drink you carry
       const gone = p.hands.filter(disposable);
@@ -602,7 +609,7 @@ function completeTask(task) {
   if (task.repair) {
     G.step++;
     if (G.step < REPAIR.length) addRepairStep();
-    else { const r = G.reps[task.st]; r.state = "make"; r.item = "ale"; r.t = 0; r.time = 2.2; sfx.beamIn(); }
+    else { const r = G.reps[task.st]; r.state = "make"; r.item = "ale"; r.items = ["ale"]; r.t = 0; r.time = 2.2; sfx.beamIn(); }
   }
   if (task.label === "Take order") {
     const c = G.custs.find(c => c.id === task.cust);
@@ -959,13 +966,14 @@ function drawStation(s) {
         else if (s.id !== G.cfg.repair) txt("OFFLINE", p.x, p.y - 60, 10, "#d94a3a");
         else txt("REPAIR ME", p.x, p.y - 60, 10, "#ffd23f");
       }
-      if (r.state === "make") beam(r.item, p.x, p.y - 54, r.t / r.time, false);
-      else if (r.state === "clear") {
-        const items = r.items || [r.item], n = items.length, sc = n === 1 ? 1.6 : n === 2 ? 1.15 : 0.9, gap = n === 1 ? 0 : 26 / (n - 1);
-        items.forEach((it, k) => beam(it, p.x - 13 * (n > 1) + k * gap, p.y - 54, r.t / r.time, true, sc));
-      }
+      const outs = r.state === "make" && r.out && r.t < r.outTime ? r.out : [];
+      const items = [...(r.items || [r.item]), ...outs], n = items.length, sc = n === 1 ? 1.6 : n === 2 ? 1.15 : n === 3 ? 0.9 : 0.72, gap = n === 1 ? 0 : 28 / (n - 1);
+      const ix = k => p.x - 14 * (n > 1) + k * gap, nIn = n - outs.length;
+      if (r.state === "make" || r.state === "clear") items.forEach((it, k) => k >= nIn && r.state === "make"
+        ? beam(it, ix(k), p.y - 54, r.t / r.outTime, true, sc)
+        : beam(it, ix(k), p.y - 54, r.t / r.time, r.state === "clear", sc));
       else if (r.state === "ready") {
-        icon(r.item, p.x, p.y - 54 + Math.sin(G.t * 3) * 1.5, 1.6);
+        items.forEach((it, k) => icon(it, ix(k), p.y - 54 + Math.sin(G.t * 3 + k) * 1.5, sc));
         if (Math.sin(G.t * 6) > 0.6) { ctx.fillStyle = "#fff"; ctx.fillRect(p.x + 8, p.y - 70, 2, 2); }
       }
       break; }
@@ -1114,7 +1122,7 @@ function render() {
       ctx.globalAlpha = a; poly([[p.x - 9, p.y - 104 + b], [p.x + 9, p.y - 104 + b], [p.x, p.y - 92 + b]], "#7fe0d6"); txt("YOU", p.x, p.y - 116 + b, 14, "#7fe0d6"); ctx.globalAlpha = 1;
     }
     P.hands.forEach((h, i) => icon(h, p.x - 14 + i * 14, p.y - 76, 0.5));
-    if (P.work?.wait) { icon(P.work.item, p.x + 30, p.y - 92, 0.5); txt("waiting", p.x, p.y - 102, 11, "#7fe0d6"); }
+    if (P.work?.wait) { (P.work.items || [P.work.item]).forEach((it, k) => icon(it, p.x + 30 + k * 14, p.y - 92, 0.5)); txt("waiting", p.x, p.y - 102, 11, "#7fe0d6"); }
     if (P.work) { rrect(p.x - 22, p.y - 92, 44, 8, 4, "#24202e", null); rrect(p.x - 21, p.y - 91, 42 * Math.min(1, P.work.t / P.work.time), 6, 3, "#7fe0d6", null); }
   } });
   things.sort((a, b) => a.d - b.d).forEach(t => t.f());
