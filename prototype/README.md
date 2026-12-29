@@ -21,11 +21,12 @@ It is a throwaway test of the core loop, written before the engine is chosen (GD
   - Each promotion gets its own ceremony window: the new pip pops in, a word from the Captain (or Quartermaster Dovi), the perks, and the ladder. Each gives 2 skill points and a perk (tool belt, longer bridge calls, score bonus, calmer alerts; regulars, tips, score bonus).
 - Skills (per career): XP from every shift (score / 10 + 40 per star) gives levels (level n at 50 n (n - 1) XP); each level gives 1 skill point. Agility (move speed), Dexterity (work speed), Composure (patience), Flair (combo cap and score), Grip (carry, 2 ranks) and Savvy (XP and tips). Bartenders also have Replicator tuning (replicators 10% faster per rank). Spend points on the shift list.
 - Tips buy lounge upgrades: recipe cache (replicators 35% faster), comfy stools, serving tray.
+- Every shift ends with a score breakdown before the stars: points per kind of work, then what the combo, perfect work, tips and skills added, penalties, and what was missed; the rows always add up to the score.
 - Progress is saved in the browser (localStorage).
 
 ## Controls
 
-Tap or click a station to walk there and use it. Taps queue up, at most four, shown as numbered markers. The pause button or Esc pauses.
+Tap or click a station to walk there and use it. Taps queue up, up to ten ahead, shown as numbered markers joined by a dashed route (the count shows under the timer). Tap your own character to clear the plan; the job in hand is still finished. The pause button or Esc pauses.
 
 ## Balance
 

@@ -69,6 +69,13 @@ button:disabled{opacity:.45;cursor:default}
 .dots i{color:#cfc4ae;font-style:normal}
 .skill button{min-width:46px;padding:0;flex:none;font-size:26px;line-height:1}
 .lvl{color:#1f8a8a;font-weight:700}
+.bd{display:grid;grid-template-columns:minmax(0,1fr) minmax(60px,30%) 70px;gap:4px 12px;align-items:center;margin:4px 0 10px}
+.bd .h{grid-column:1/-1;font:700 15px "Chakra Petch";color:#14334a;margin-top:8px;border-bottom:2px solid #d8ccb4;padding-bottom:2px}
+.bd .bar{height:10px;border-radius:5px;background:#1f8a8a}
+.bd .bar.b{background:#c9a24a}.bd .bar.p{background:#d94a3a}
+.bd .n{text-align:right;font:700 15px "Chakra Petch"}
+.bd .neg{color:#b8392b}.bd .muted{color:#8a8398}
+.bd .tot{grid-column:1/-1;display:flex;justify-content:space-between;font:700 22px "Chakra Petch";border-top:2px solid #24202e;padding-top:6px;margin-top:6px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -117,6 +124,13 @@ button:disabled{opacity:.45;cursor:default}
   <div class="row"><button id="bPromo" class="gold" hidden>Promotion ceremony</button><button id="bNext">Next shift</button><button id="bRetry" class="alt">Retry</button><button id="bHub" class="alt">Shift list</button></div>
 </div></div>
 
+<div class="ov" id="ovScore"><div class="card" style="max-width:600px">
+  <span class="badge" id="scNum"></span>
+  <h2>Score breakdown</h2>
+  <div id="scBody"></div>
+  <div class="row"><button id="bScoreOk">See your stars</button></div>
+</div></div>
+
 <div class="ov" id="ovPause"><div class="card" style="max-width:420px">
   <h2>Paused</h2>
   <div class="row"><button id="bResume">Resume</button><button id="bQuit" class="alt">Leave shift</button></div>
@@ -136,6 +150,7 @@ button:disabled{opacity:.45;cursor:default}
 <script>
 {
 // ================================================================ data
+const QUEUE_MAX = 10;              // taps you can plan ahead
 const W = 960, H = 600, TW = 72, TH = 36, GW = 10, GH = 8, WALL = 118;
 const OX = W / 2 - (GW - GH) * TW / 4, OY = 180;
 const iso = (gx, gy) => ({ x: OX + (gx - gy) * TW / 2, y: OY + (gx + gy) * TH / 2 });
@@ -374,6 +389,7 @@ function startShift(career, n) {
     p: { x: 4.6, y: 6.9, path: [], hands: [], work: null, queue: [], face: 1, bob: 0 },
     speed: 3.1 * race.speed * (1 + 0.06 * skill("agi")), workMul: race.work / (1 + 0.07 * skill("dex")), perfect: race.perfect,
     ...mods(career), tip: null, firstDone: false, youT: 4.5, introCust: 0,
+    led: { work: {}, combo: 0, tips: 0, skill: 0, perfect: 0, pen: {}, missed: {} },
     score: 0, combo: 0, bestCombo: 0, done: 0, missed: 0, credits: 0, alert: null, alertsDone: [], shake: 0,
     tables: {},
   };
@@ -453,8 +469,9 @@ function addOrder(c) {
 
 // ---------------------------------------------------------------- player actions
 function enqueue(stId) {
+  if (!G.st[stId]) return;
   const q = G.p.queue;
-  if (q.length >= 4) { toast("Queue full", G.p.x, G.p.y, "#d94a3a"); return; }
+  if (q.length >= QUEUE_MAX) { toast("Queue full", G.p.x, G.p.y, "#d94a3a"); return; }
   // a second tap on the replicator you are already using, or already heading to, does nothing
   if (G.st[stId].kind === "rep" && (q[q.length - 1] === stId || (!q.length && G.p.work?.st === stId))) { sfx.tap(); return; }
   q.push(stId); sfx.tap();
@@ -554,16 +571,25 @@ function useRep(id, s) {
       p.hands = p.hands.filter(h => !disposable(h));
       r.state = "clear"; r.item = gone[0]; r.items = gone; r.time = REP_TIME.glass * G.repMul; sfx.beamOut();
       const glasses = gone.filter(h => h === "glass").length;
-      if (glasses) addScore(10 * glasses, s, false);
+      if (glasses) addScore(10 * glasses, s, false, 1, "Glasses beamed away", glasses);
     }
   }, s);
 }
 
-function addScore(base, s, perfectOK, extraMul = 1) {
+function penalty(amount, label) {     // take points off (never below zero) and note why
+  const before = G.score; G.score = Math.max(0, G.score - amount);
+  G.led.pen[label] = (G.led.pen[label] || 0) + (before - G.score);
+}
+function addScore(base, s, perfectOK, extraMul = 1, label = "Other", n = 1) {
   const mul = 1 + 0.25 * Math.min(G.combo, G.comboCap);
   let pts = Math.round(base * mul * extraMul * G.scoreMul);
   if (perfectOK) pts = Math.round(pts * (1 + G.perfect));
   G.score += pts;
+  // the breakdown: base points, then what the combo, tips, skills and perfect work added (rounding goes to base)
+  const L = G.led, c = Math.round(base * (mul - 1)), t = Math.round(base * mul * (extraMul - 1)),
+        k = Math.round(base * mul * extraMul * (G.scoreMul - 1)), pp = perfectOK ? Math.round(base * mul * extraMul * G.scoreMul * G.perfect) : 0;
+  const w = L.work[label] = L.work[label] || { n: 0, pts: 0 };
+  w.n += n; w.pts += pts - c - t - k - pp; L.combo += c; L.tips += t; L.skill += k; L.perfect += pp;
   toast(`+${pts}${perfectOK ? " perfect" : ""}`, ...s.use, perfectOK ? "#1f8a8a" : "#24202e");
   return pts;
 }
@@ -594,12 +620,12 @@ function completeTask(task) {
     const c = G.custs.find(c => c.id === task.cust);
     if (c && task.label === "Serve") {
       extra = CUST[c.race].tip;
-      if (CUST[c.race].critic && task.pat / task.patMax < 0.4) { G.score -= 40; toast("Bad review! -40", ...s.a, "#d94a3a", 22); }
+      if (CUST[c.race].critic && task.pat / task.patMax < 0.4) { penalty(40, "Late for the critic"); toast("Bad review! -40", ...s.a, "#d94a3a", 22); }
       c.state = "drink"; c.t = 0; c.mood = 1;
       if (CUST[c.race].stamp) { c.needStamp = true; G.tasks.push({ id: uid++, st: c.table, icon: "stamp", needs: null, work: 0.6, pat: 9 * G.patMul, patMax: 9 * G.patMul, pts: 25, cust: c.id, label: "Stamp" }); }
     } else if (c && task.label === "Stamp") { c.needStamp = false; c.t = 0; }
   }
-  const got = addScore(task.pts, s, perfectOK, extra);
+  const got = addScore(task.pts, s, perfectOK, extra, task.repair ? "Repair steps" : task.label);
   if (G.cfg.career === "bar") G.credits += Math.round(got / 10 * G.creditMul);
   sfx.done();
   for (let i = 0; i < 10; i++) G.sparks.push({ ...iso(...s.a), vx: (Math.random() - 0.5) * 160, vy: -Math.random() * 180 - 40, t: 0, c: "#ffd23f" });
@@ -608,14 +634,16 @@ function completeTask(task) {
 function missTask(task) {
   G.tasks = G.tasks.filter(t => t !== task);
   G.combo = 0; G.missed++; G.shake = 0.3; sfx.miss();
+  const ml = task.label === "Take order" || task.label === "Serve" ? "Customer left" : task.label;
+  G.led.missed[ml] = (G.led.missed[ml] || 0) + 1;
   const s = G.st[task.st];
   if (task.cust) {
     const c = G.custs.find(c => c.id === task.cust);
     if (c) {
-      if (task.label === "Stamp") { toast("Unstamped! Complaint", ...s.a, "#d94a3a"); G.score = Math.max(0, G.score - 20); c.needStamp = false; c.t = 99; }
+      if (task.label === "Stamp") { toast("Unstamped! Complaint", ...s.a, "#d94a3a"); penalty(20, "Unstamped drink"); c.needStamp = false; c.t = 99; }
       else { if (task.label === "Serve") { const k = G.p.hands.indexOf("ord:" + c.drink); if (k >= 0) G.p.hands.splice(k, 1); }
              c.state = "leave"; c.mood = -1; toast("Left angry", ...s.a, "#d94a3a"); G.tables[c.table].cust = null; c.table = null;
-             if (CUST[c.race].critic) { G.score = Math.max(0, G.score - 40); toast("Bad review! -40", ...s.a, "#d94a3a", 22); } }
+             if (CUST[c.race].critic) { penalty(40, "Critic walked out"); toast("Bad review! -40", ...s.a, "#d94a3a", 22); } }
     }
   } else toast(`${task.label} missed`, ...s.a, "#d94a3a");
 }
@@ -668,7 +696,7 @@ function update(dt) {
     if (r.t >= r.time) {
       if (r.state === "make") {
         r.state = "ready"; beep(1568, 0.08, "sine", 0.04);
-        if (id === G.cfg.repair && !G.repaired) { G.repaired = true; addScore(150, G.st[id], false); toast("Replicator 4 online!", ...G.st[id].a, "#3fae6b", 60); sfx.fanfare(); }
+        if (id === G.cfg.repair && !G.repaired) { G.repaired = true; addScore(150, G.st[id], false, 1, "Replicator 4 online"); toast("Replicator 4 online!", ...G.st[id].a, "#3fae6b", 60); sfx.fanfare(); }
       } else { r.state = "idle"; r.item = null; }
     }
   }
@@ -1023,6 +1051,7 @@ function drawHUD() {
   txt(`x${(1 + 0.25 * Math.min(G.combo, G.comboCap)).toFixed(2)}`, 690, 30, 20, G.combo ? "#1f8a8a" : "#9a93a8"); txt(`combo ${G.combo}`, 690, 50, 11, "#6b6480");
   // hands
   txt("hands", 772, 26, 11, "#6b6480");
+  if (G.p.queue.length) txt(`plan ${G.p.queue.length}/${QUEUE_MAX}`, 430, 56, 10, "#1f8a8a");
   for (let i = 0; i < carryMax(); i++) { rrect(752 + i * 30, 34, 26, 22, 6, "#f8f2e6", "#c9bca3", 1.5); if (G.p.hands[i]) icon(G.p.hands[i], 765 + i * 30, 45, 0.62); }
   // pause
   rrect(W - 64, 18, 40, 36, 10, "#1f8a8a", null); rrect(W - 52, 27, 5, 18, 2, "#fff", null); rrect(W - 41, 27, 5, 18, 2, "#fff", null);
@@ -1090,7 +1119,17 @@ function render() {
   } });
   things.sort((a, b) => a.d - b.d).forEach(t => t.f());
   // queue markers
-  G.p.queue.forEach((id, i) => { const p = iso(...G.st[id].use); circ(p.x, p.y, 11, "#1f8a8a", "#fff", 2); txt(String(i + 1), p.x, p.y + 1, 12, "#fff"); });
+  // the plan: a dashed route through the queued stops, numbered; repeats at one stop sit side by side
+  if (G.p.queue.length) {
+    const pts = [iso(G.p.x, G.p.y), ...G.p.queue.map(id => iso(...G.st[id].use))];
+    ctx.save(); ctx.setLineDash([6, 6]); ctx.lineDashOffset = -G.t * 20; ctx.strokeStyle = "rgba(31,138,138,0.7)"; ctx.lineWidth = 2.5;
+    ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke(); ctx.restore();
+    const seen = {};
+    G.p.queue.forEach((id, i) => {
+      const k = seen[id] = (seen[id] || 0) + 1, p = iso(...G.st[id].use), x = p.x + (k - 1) * 22;
+      circ(x, p.y, 11, i === 0 ? "#1f8a8a" : "#2b8f8f", "#fff", 2); txt(String(i + 1), x, p.y + 1, i > 8 ? 10 : 12, "#fff");
+    });
+  }
   for (const t of G.tasks) if (G.st[t.st]) drawBubble(t);
   for (const s of G.sparks) circ(s.x, s.y, 2.5 * (1 - s.t / 0.7), s.c, null);
   for (const tt of G.toasts) { ctx.globalAlpha = Math.max(0, 1 - tt.t / 1.3); txt(tt.txt, tt.x, tt.y - tt.t * 40, 16, tt.col); ctx.globalAlpha = 1; }
@@ -1105,6 +1144,12 @@ cv.addEventListener("pointerdown", e => {
   if (mode !== "play") return;
   const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / scale, y = (e.clientY - r.top) / scale;
   if (x > W - 70 && y < 60) return pause();
+  // tap your own character to drop the plan (the job in hand is finished)
+  const me = iso(G.p.x, G.p.y);
+  if (G.p.queue.length && Math.hypot(me.x - x, me.y - 40 - y) < 26) {
+    G.p.queue.length = 0; if (!G.p.work) G.p.path = [];
+    toast("Plan cleared", G.p.x, G.p.y, "#1f8a8a"); sfx.tap(); return;
+  }
   // bubbles first
   let best = null, bd = 34;
   for (const t of G.tasks) { const b = bubblePos(t), d = Math.hypot(b.x - x, b.y - y); if (d < bd) { bd = d; best = t.st; } }
@@ -1249,12 +1294,37 @@ function endShift() {
   if (c === "bar" && cfg.n < 10 && REPS[cfg.n] > REPS[cfg.n - 1]) $("reMsg").textContent += ` Chief Teel has replicator ${REPS[cfg.n]} working for the next shift.`;
   pendingPromo = after > before ? { c, from: before, to: after } : null;
   resultButtons();
-  for (let i = 0; i < stars; i++) setTimeout(sfx.star, 200 + i * 220);
-  if (lvAfter > lvBefore) setTimeout(sfx.level, 300 + stars * 220);
+  resultSounds = () => { for (let i = 0; i < stars; i++) setTimeout(sfx.star, 200 + i * 220); if (lvAfter > lvBefore) setTimeout(sfx.level, 300 + stars * 220); };
+  buildBreakdown(cfg, G.led, G.score); lastLed = { led: G.led, score: G.score };
   G = null;
-  show("ovResult");
+  show("ovScore");
 }
 $("bNext").onclick = () => brief(briefN + 1);
+
+// ---------------------------------------------------------------- score breakdown, shown before the stars
+let resultSounds = () => {};
+let lastLed = null;
+function buildBreakdown(cfg, L, total) {
+  $("scNum").textContent = `Shift ${cfg.n}: ${cfg.title}`;
+  const esc = t => String(t).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+  const NAMES = { "Serve": "Drinks served", "Take order": "Orders taken", "Stamp": "Drinks stamped", "Power spike": "Power spikes fixed",
+    "Bridge call": "Bridge calls answered", "Conduit leak": "Leaks patched", "Core running hot": "Core cooled", "Replicator glitch": "Glitches reset" };
+  const MISSED = { "Stamp": "Stamps missed", "Power spike": "Power spikes", "Bridge call": "Bridge calls", "Conduit leak": "Leaks", "Core running hot": "Core overheated", "Replicator glitch": "Glitches" };
+  const work = Object.entries(L.work).map(([l, w]) => [NAMES[l] || l, w]).sort((a, b) => b[1].pts - a[1].pts);
+  const bonus = [["Combo multiplier", L.combo], ["Perfect work (" + RACES[save.race].name + ")", L.perfect], ["Tips from customers", L.tips], ["Skills and rank", L.skill]].filter(b => b[1] > 0);
+  const pens = Object.entries(L.pen).filter(p => p[1] > 0), missed = Object.entries(L.missed).map(([l, n]) => [MISSED[l] || l, n]);
+  const top = Math.max(1, ...work.map(w => w[1].pts), ...bonus.map(b => b[1]), ...pens.map(p => p[1]));
+  const row = (label, val, cls = "", sign = "") => `<span>${esc(label)}</span><div><div class="bar ${cls}" style="width:${Math.max(2, Math.round(100 * val / top))}%"></div></div><span class="n ${cls === "p" ? "neg" : ""}">${sign}${val}</span>`;
+  let h = '<div class="bd">';
+  h += '<div class="h">Work done</div>' + (work.length ? work.map(([l, w]) => row(`${l} ×${w.n}`, w.pts)).join("") : '<span class="muted">Nothing done this shift.</span><span></span><span></span>');
+  if (bonus.length) h += '<div class="h">Bonuses</div>' + bonus.map(([l, v]) => row(l, v, "b", "+")).join("");
+  if (pens.length) h += '<div class="h">Penalties</div>' + pens.map(([l, v]) => row(l, v, "p", "−")).join("");
+  if (missed.length) h += '<div class="h">Missed (no points, combo broken)</div>' + missed.map(([l, n]) => `<span class="muted">${esc(l)}</span><span class="muted">×${n}</span><span></span>`).join("");
+  h += `<div class="tot"><span>Total</span><span>${total}</span></div></div>`;
+  h += `<p class="sub" style="margin:0">Goal ${cfg.goal}: ${total >= cfg.goal ? "reached" : `${cfg.goal - total} short`}.</p>`;
+  $("scBody").innerHTML = h;
+}
+$("bScoreOk").onclick = () => { show("ovResult"); resultSounds(); };
 
 // ---------------------------------------------------------------- promotion ceremony
 let pendingPromo = null, promoAnim = null;
@@ -1336,7 +1406,7 @@ function start(data) {
 }
 window.claude?.hot?.snapshot?.(() => ({ save }));
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
-window.__deck = { cap: () => carryMax(), showPromo: p => { $("ovResult").classList.add("on"); showPromo(p); }, step: dt => update(dt), get G() { return G; }, get save() { return save; }, enqueue: id => enqueue(id), startShift: (c, n) => startShift(c, n), setSave: s => { save = migrate(s); } };
+window.__deck = { get lastLed() { return lastLed; }, cap: () => carryMax(), showPromo: p => { $("ovResult").classList.add("on"); showPromo(p); }, step: dt => update(dt), get G() { return G; }, get save() { return save; }, enqueue: id => enqueue(id), startShift: (c, n) => startShift(c, n), setSave: s => { save = migrate(s); } };
 }
 </script>
 </body>
