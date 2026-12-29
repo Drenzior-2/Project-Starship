@@ -347,7 +347,9 @@ Ensign and Bartender, playable as a human or a Space Elf, 10 shifts each, one 3-
 that needs both a tidy engine room and a perfect drink). Stars, a promotion to Lieutenant (j.g.)
 and one shop upgrade. PC build only; touch-friendly UI.
 
-**Prototype built (2026-12-29):** [`prototype/web/index.html`](../../prototype/README.md) is a browser prototype of this MVP (plain HTML and JavaScript, so it runs on PC and phone without choosing an engine). It has both careers, both races, ten shifts each, three stars a shift, Yellow and Red Alerts, the first promotion and three lounge upgrades. Not in it yet: the 3-shift Varn inspection mission. Its numbers are first guesses, checked only by a bot.
+**Prototype built (2026-12-29):** [`prototype/web/index.html`](../../prototype/README.md) is a browser prototype of this MVP (plain HTML and JavaScript, so it runs on PC and phone without choosing an engine). It has both careers, both races, ten shifts each, three stars a shift, Yellow and Red Alerts, the first promotion and three lounge upgrades. Not in it yet: the 3-shift Varn inspection mission.
+
+**Added after the first play (2026-12-29, the user's requests):** a shift that brings something new opens with it and explains it (the bridge call in shift 2); the player starts in plain view; promotions are spelled out with rank pips and get their own ceremony window; and an RPG layer: XP and levels per career, skill points (1 a level, 2 a promotion) for Agility, Dexterity, Composure, Flair, Grip and Savvy. The ranks and numbers are in `prototype/README.md`; all are first guesses. Its numbers are first guesses, checked only by a bot.
 
 ## Open questions for the user
 1. Working title: keep "Deck Shift", or something else?

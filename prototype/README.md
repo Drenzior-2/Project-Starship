@@ -11,7 +11,12 @@ It is a throwaway test of the core loop, written before the engine is chosen (GD
 - Engineering: power spikes at three junctions, bridge calls, conduit leaks (fetch a patch kit) and a hot warp core (fetch coolant).
 - Bar: customers (human, Kett, Space Elf, Varn, Thrumm, Vessari) sit at four tables and order ale, wine, cocktails or rockbrew. Pour it, serve it, then clear the glass to the sink. Varn drinks must be stamped. Vessari critics cost reputation when served late.
 - Yellow and Red Alerts from shift 4 (engineering) or 7 (bar) onwards.
-- Ranks: engineering goes Ensign, then Lieutenant (j.g.) at 12 stars (and a tool belt to carry 3), then Lieutenant at 22. The bar goes Apprentice, Journeyman, Owner.
+- Every shift that brings something new starts with it, with a tip on screen (shift 2's first event is a bridge call, and its briefing explains calls). The player starts in open floor with a "YOU" marker.
+- Ranks, shown as pips (officers: gold diamonds, a hollow one is a half rank; civilians: brass studs) on the HUD, the uniform, the shift list and a rank ladder:
+  - Engineering: Ensign, Lieutenant (junior grade) at 7 stars, Lieutenant at 14, Lieutenant Commander at 21, Commander at 27. Captain needs a ship of your own (not in the prototype).
+  - Bar: Apprentice, Journeyman at 8, Owner at 16, Ship's Finest at 25.
+  - Each promotion gets its own ceremony window: the new pip pops in, a word from the Captain (or Quartermaster Dovi), the perks, and the ladder. Each gives 2 skill points and a perk (tool belt, longer bridge calls, score bonus, calmer alerts; regulars, tips, score bonus).
+- Skills (per career): XP from every shift (score / 10 + 40 per star) gives levels (level n at 50 n (n - 1) XP); each level gives 1 skill point. Agility (move speed), Dexterity (work speed), Composure (patience), Flair (combo cap and score), Grip (carry, 2 ranks) and Savvy (XP and tips). Spend points on the shift list.
 - Tips buy lounge upgrades: fast mixer, comfy stools, serving tray.
 - Progress is saved in the browser (localStorage).
 

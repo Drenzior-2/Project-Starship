@@ -45,6 +45,30 @@ button:disabled{opacity:.45;cursor:default}
 .big{font:700 40px "Chakra Petch";color:#c9a24a;letter-spacing:6px}
 .upg{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:8px 12px;background:#f8f2e6;border-radius:12px;margin:6px 0;flex-wrap:wrap}
 .note{font-size:13px;color:#6b6480;margin-top:12px}
+.promo{background:#14223a;color:#f4ecd8;box-shadow:0 0 0 4px #c9a24a,0 24px 80px #000c;text-align:center;max-width:620px}
+.promo h1{color:#ffd23f;font-size:42px;margin-top:4px}
+.promo .sub{color:#c9c1d8}
+.promo blockquote{margin:12px auto;max-width:470px;font-style:italic;color:#e9e0f5}
+.promo cite{display:block;font-style:normal;font-size:14px;color:#9fb4d0;margin-top:6px}
+#promoCv{display:block;margin:6px auto 0;-webkit-mask-image:radial-gradient(closest-side,#000 60%,transparent);mask-image:radial-gradient(closest-side,#000 60%,transparent);width:360px;max-width:100%;height:auto;aspect-ratio:360/150;box-shadow:none;border-radius:0}
+.perk{display:inline-block;margin:4px;padding:4px 12px;border-radius:99px;background:#24385a;color:#ffd23f;font:700 14px "Chakra Petch"}
+.ladder{display:flex;flex-direction:column;gap:3px;margin:14px auto 0;max-width:430px;text-align:left}
+.ladder div{display:flex;gap:10px;align-items:center;padding:4px 10px;border-radius:10px;color:#9fb4d0}
+.ladder .now{background:#24385a;color:#ffd23f}
+.ladder small{margin-left:auto}
+.ladder canvas,.rankrow canvas{box-shadow:none;border-radius:0;flex:none}
+.badge.gold,button.gold{background:#c9a24a;color:#14223a}
+.rankrow{display:flex;gap:12px;align-items:center;padding:8px 12px;background:#f8f2e6;border-radius:12px;margin:6px 0;flex-wrap:wrap}
+.rankrow small{color:#5a5468}
+.xp{height:10px;border-radius:5px;background:#d8ccb4;overflow:hidden;flex:1 1 140px}
+.xp i{display:block;height:100%;background:#1f8a8a}
+.skills{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:8px;margin-top:6px}
+.skill{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 12px;background:#f8f2e6;border-radius:12px}
+.skill small{display:block;color:#5a5468;line-height:1.3}
+.dots{color:#1f8a8a;letter-spacing:2px;font-size:13px}
+.dots i{color:#cfc4ae;font-style:normal}
+.skill button{min-width:46px;padding:0;flex:none;font-size:26px;line-height:1}
+.lvl{color:#1f8a8a;font-weight:700}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -73,6 +97,7 @@ button:disabled{opacity:.45;cursor:default}
   <p class="sub" id="hubSub"></p>
   <div id="hubRank"></div>
   <div class="shifts" id="hubShifts"></div>
+  <div id="hubSkills"></div>
   <div id="hubUpg"></div>
 </div></div>
 
@@ -89,12 +114,23 @@ button:disabled{opacity:.45;cursor:default}
   <div class="big" id="reStars"></div>
   <div id="reGoals"></div>
   <p id="reMsg"></p>
-  <div class="row"><button id="bNext">Next shift</button><button id="bRetry" class="alt">Retry</button><button id="bHub" class="alt">Shift list</button></div>
+  <div class="row"><button id="bPromo" class="gold" hidden>Promotion ceremony</button><button id="bNext">Next shift</button><button id="bRetry" class="alt">Retry</button><button id="bHub" class="alt">Shift list</button></div>
 </div></div>
 
 <div class="ov" id="ovPause"><div class="card" style="max-width:420px">
   <h2>Paused</h2>
   <div class="row"><button id="bResume">Resume</button><button id="bQuit" class="alt">Leave shift</button></div>
+</div></div>
+
+<div class="ov" id="ovPromo"><div class="card promo">
+  <span class="badge gold">Promotion</span>
+  <canvas id="promoCv" width="720" height="300"></canvas>
+  <p class="sub" id="prFrom"></p>
+  <h1 id="prTitle"></h1>
+  <blockquote><span id="prQuote"></span><cite id="prCite"></cite></blockquote>
+  <div id="prPerks"></div>
+  <div class="ladder" id="prLadder"></div>
+  <div class="row" style="justify-content:center"><button id="bPromoOk" class="gold">Accept the rank</button></div>
 </div></div>
 
 <script>
@@ -110,9 +146,25 @@ const RACES = {
 };
 const CAREERS = {
   eng: { name: "Engineering Ensign", short: "Engineering", perk: "Keep the Wayfarer running: power spikes, bridge calls, leaks and a warm core.",
-         ranks: [[0, "Ensign"], [12, "Lieutenant (j.g.)"], [22, "Lieutenant"]] },
+         ranks: [[0, "Ensign"], [7, "Lieutenant (junior grade)"], [14, "Lieutenant"], [21, "Lieutenant Commander"], [27, "Commander"], [null, "Captain"]],
+         pips: [[1], [1, 0], [1, 1], [1, 1, 0], [1, 1, 1], [1, 1, 1, 1]],
+         perks: ["", "Tool belt: carry one more thing", "Duty officer: bridge calls wait 30% longer", "Chief's trust: +15% to every score", "Steady hand: alerts speed things up less", "A ship of your own"],
+         boss: "Captain Imara Osei-Lund",
+         quotes: ["",
+           "You have kept my ship in one piece longer than anyone expected, and Chief Teel says you only set off two alarms. Congratulations, Lieutenant.",
+           "A full Lieutenant. The bridge has started calling engineering just to hear you say everything is fine.",
+           "Lieutenant Commander. The Varn sent a commendation. In triplicate. Stamped.",
+           "Commander. Half this crew would follow you into a nebula. The other half already has.",
+           "Captain. Of course. Take good care of her."] },
   bar: { name: "Bartender", short: "Bartender", perk: "Run the observation lounge: pour, serve and clear for a galaxy of thirsty customers.",
-         ranks: [[0, "Apprentice"], [12, "Journeyman"], [22, "Owner"]] },
+         ranks: [[0, "Apprentice"], [8, "Journeyman"], [16, "Owner"], [25, "Ship's Finest"]],
+         pips: [[1], [1, 1], [1, 1, 1], [1, 1, 1, 1]],
+         perks: ["", "Regulars: customers wait 10% longer", "Owner's cut: +20% tips", "Legend of deck two: +20% to every score"],
+         boss: "Quartermaster Dovi",
+         quotes: ["",
+           "Fastest pour on deck two, no complaints in three shifts, and the Kett tip you in shiny things. Journeyman! Don't let it go to your feathers. You don't have feathers. Still.",
+           "Owner! The lounge is yours, the stools are yours, the stains are yours. Mostly yours. Sign here, here and here.",
+           "Ship's Finest! They are writing songs about your rockbrew. Bad songs. Thrumm songs. It is an honour."] },
 };
 
 // engineering tasks
@@ -133,30 +185,31 @@ const CUST = {
 };
 const ITEM_NAME = { patch: "patch kit", canister: "coolant", ale: "synth-ale", wine: "wine", cocktail: "cocktail", rock: "rockbrew", glass: "empty glass" };
 
+// [title, briefing, task kinds, alerts, first event, tip shown when it happens]
 const SHIFTS = {
   eng: [
-    ["First shift", "Welcome aboard the Wayfarer, Ensign. Chief Teel wants the power junctions kept calm. Tap a sparking junction to walk over and fix it.", ["spike"], ""],
-    ["Bridge on the line", "The bridge calls when it's bored. Answer the comm panel before it stops ringing.", ["spike", "call"], ""],
-    ["Leaky conduits", "Conduits leak in a nebula. Grab a patch kit from the locker, then patch the leak. You can carry two things.", ["spike", "call", "leak"], ""],
-    ["Yellow Alert drill", "The Captain is running a drill. Expect a Yellow Alert: everything happens faster for a while.", ["spike", "call", "leak"], "y"],
-    ["Running hot", "Sunlight off the Varn border warms the core. Bring coolant canisters from the rack before it overheats.", ["spike", "call", "leak", "coolant"], "y"],
-    ["Red Alert", "A gravity storm from the old war of the Glowy Ones and the Rocks. Red Alert means less time for everything.", ["spike", "call", "leak", "coolant"], "yr"],
-    ["Short-handed", "Half of engineering has space flu. It's you and the junctions.", ["spike", "call", "leak", "coolant"], "y"],
-    ["Gubbins parts", "The Quartermaster bought cheap Gubbins spares. Everything breaks more often.", ["spike", "call", "leak", "coolant"], "yr"],
-    ["Inspection eve", "A Varn inspection is due. Keep it fast and keep it clean.", ["spike", "call", "leak", "coolant"], "yr"],
-    ["The Chief's test", "Chief Teel is watching. Three stars and he might even rumble approvingly.", ["spike", "call", "leak", "coolant"], "yrr"],
+    ["First shift", "Welcome aboard the Wayfarer, Ensign. Chief Teel wants the power junctions kept calm. Tap a sparking junction to walk over and fix it.", ["spike"], "", "spike", "A junction is sparking! Tap it to walk over and fix it."],
+    ["Bridge on the line", "The bridge calls engineering all the time: the Captain wants a status report, the helm wants more power, or someone just needs to hear that everything is fine. When the comm panel on the back wall rings, walk over and answer it. Calls are quick to answer but impatient: the ring around the bubble shows how long the bridge will wait. A missed call breaks your combo. Your first call comes in right at the start.", ["spike", "call"], "", "call", "The bridge is calling! Tap the comm panel to answer before the ring runs out."],
+    ["Leaky conduits", "Conduits leak in a nebula. Grab a patch kit from the locker, then patch the leak. You can carry two things.", ["spike", "call", "leak"], "", "leak", "A conduit is leaking. Tap the PATCH locker for a kit, then tap the leak."],
+    ["Yellow Alert drill", "The Captain is running a drill. Expect a Yellow Alert: everything happens faster for a while.", ["spike", "call", "leak"], "y", "", ""],
+    ["Running hot", "Sunlight off the Varn border warms the core. Bring coolant canisters from the rack before it overheats.", ["spike", "call", "leak", "coolant"], "y", "coolant", "The core is running hot. Fetch coolant from the rack, then tap the core."],
+    ["Red Alert", "A gravity storm from the old war of the Glowy Ones and the Rocks. Red Alert means less time for everything.", ["spike", "call", "leak", "coolant"], "yr", "", ""],
+    ["Short-handed", "Half of engineering has space flu. It's you and the junctions.", ["spike", "call", "leak", "coolant"], "y", "", ""],
+    ["Gubbins parts", "The Quartermaster bought cheap Gubbins spares. Everything breaks more often.", ["spike", "call", "leak", "coolant"], "yr", "", ""],
+    ["Inspection eve", "A Varn inspection is due. Keep it fast and keep it clean.", ["spike", "call", "leak", "coolant"], "yr", "", ""],
+    ["The Chief's test", "Chief Teel is watching. Three stars and he might even rumble approvingly.", ["spike", "call", "leak", "coolant"], "yrr", "", ""],
   ],
   bar: [
-    ["Opening night", "The observation lounge is yours. Pour synth-ale at the tap, serve it at the table, then carry the empty glass to the sink.", ["human"], ""],
-    ["Kett rush", "A Kett courier crew is on shore leave. They order fast and tip big. Don't keep them waiting.", ["human", "kett"], ""],
-    ["Elegant company", "Space Elves want wine from the bottle shelf. They are patient. Mostly. They will notice.", ["human", "kett", "elf"], ""],
-    ["Paperwork night", "Varn officers drink cocktails, and every drink must be stamped after serving. Tap their table again.", ["human", "elf", "varn"], ""],
-    ["Rock and rumble", "The Thrumm engineers are off shift. Rockbrew from the grinder, served slow and sure.", ["human", "kett", "varn", "thrumm"], ""],
-    ["The critic", "A Vessari critic is aboard. Serve them late and the review costs you reputation.", ["human", "elf", "thrumm", "vessari"], ""],
-    ["Yellow Alert", "The ship's on Yellow Alert. People drink faster when they're nervous.", ["human", "kett", "elf", "varn", "thrumm", "vessari"], "y"],
-    ["Turbulence", "Red Alert: the lounge shakes, and nervous customers lose patience fast.", ["human", "kett", "elf", "varn", "thrumm", "vessari"], "yr"],
-    ["The ambassador's party", "Everyone is here. Everyone is thirsty.", ["human", "kett", "elf", "varn", "thrumm", "vessari"], "yr"],
-    ["Ship's best", "Three stars here and the whole deck talks about you for a year.", ["human", "kett", "elf", "varn", "thrumm", "vessari"], "yrr"],
+    ["Opening night", "The observation lounge is yours. Pour synth-ale at the tap, serve it at the table, then carry the empty glass to the sink.", ["human"], "", "human", "A customer! Tap the ale tap, then their table. Clear the empty glass to the sink."],
+    ["Kett rush", "A Kett courier crew is on shore leave. They order fast and tip big. Don't keep them waiting.", ["human", "kett"], "", "kett", "A Kett! They order fast and tip big. Serve them first."],
+    ["Elegant company", "Space Elves want wine from the bottle shelf. They are patient. Mostly. They will notice.", ["human", "kett", "elf"], "", "elf", "A Space Elf wants wine: tap the wine shelf."],
+    ["Paperwork night", "Varn officers drink cocktails, and every drink must be stamped after serving. Tap their table again.", ["human", "elf", "varn"], "", "varn", "Serve the Varn a cocktail, then tap the table again to stamp it."],
+    ["Rock and rumble", "The Thrumm engineers are off shift. Rockbrew from the grinder, served slow and sure.", ["human", "kett", "varn", "thrumm"], "", "thrumm", "Thrumm drink rockbrew from the rock grinder."],
+    ["The critic", "A Vessari critic is aboard. Serve them late and the review costs you reputation.", ["human", "elf", "thrumm", "vessari"], "", "vessari", "A Vessari critic! Serve them quickly or lose 40 points."],
+    ["Yellow Alert", "The ship's on Yellow Alert. People drink faster when they're nervous.", ["human", "kett", "elf", "varn", "thrumm", "vessari"], "y", "", ""],
+    ["Turbulence", "Red Alert: the lounge shakes, and nervous customers lose patience fast.", ["human", "kett", "elf", "varn", "thrumm", "vessari"], "yr", "", ""],
+    ["The ambassador's party", "Everyone is here. Everyone is thirsty.", ["human", "kett", "elf", "varn", "thrumm", "vessari"], "yr", "", ""],
+    ["Ship's best", "Three stars here and the whole deck talks about you for a year.", ["human", "kett", "elf", "varn", "thrumm", "vessari"], "yrr", "", ""],
   ],
 };
 const UPGRADES = [
@@ -166,26 +219,63 @@ const UPGRADES = [
 ];
 
 function shiftCfg(career, n) {     // n = 1..10
-  const [title, brief, kinds, alerts] = SHIFTS[career][n - 1];
+  const [title, brief, kinds, alerts, first, tip] = SHIFTS[career][n - 1];
   const dur = 75 + 5 * n;
   const goal = career === "eng" ? 450 + 110 * n : 500 + 150 * n;
-  return { career, n, title, brief, kinds, alerts, dur, goal, comboGoal: 4 + Math.floor(n / 2), sat: 0.85,
+  return { career, n, title, brief, kinds, alerts, first, tip, dur, goal, comboGoal: 4 + Math.floor(n / 2), sat: 0.85,
            interval: career === "eng" ? Math.max(1.7, 5.4 - 0.37 * n) : Math.max(2.2, 6.6 - 0.45 * n) };
 }
 
 // ================================================================ save
 const KEY = "deckshift.v1";
 let save = null;
-function blankSave() { return { v: 1, race: "human", career: "eng", eng: Array(10).fill(0), bar: Array(10).fill(0), credits: 0, upg: {} }; }
+const blankProf = () => ({ xp: 0, sk: {} });
+function blankSave() { return migrate({ v: 1, race: "human", career: "eng", eng: Array(10).fill(0), bar: Array(10).fill(0), credits: 0, upg: {} }); }
+function migrate(s) {
+  if (!s || s.v !== 1) return null;
+  s.rpg = s.rpg || {};
+  for (const c of ["eng", "bar"]) s.rpg[c] = { ...blankProf(), ...(s.rpg[c] || {}) };
+  return s;
+}
 function loadSave(d) {
   try { save = d?.save || JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { save = null; }
-  if (!save || save.v !== 1) save = null;
+  save = migrate(save);
 }
 function writeSave() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
 const starsOf = c => save[c].reduce((a, b) => a + b, 0);
-function rankOf(c, stars = starsOf(c)) { let r = CAREERS[c].ranks[0][1]; for (const [s, n] of CAREERS[c].ranks) if (stars >= s) r = n; return r; }
-function nextRank(c) { const s = starsOf(c); return CAREERS[c].ranks.find(([t]) => t > s); }
-const carryMax = () => (save.career === "bar" ? (save.upg.tray ? 3 : 2) : (starsOf("eng") >= 12 ? 3 : 2));
+function rankIdx(c, stars = starsOf(c)) { let r = 0; CAREERS[c].ranks.forEach(([t], i) => { if (t !== null && stars >= t) r = i; }); return r; }
+const rankOf = (c, stars) => CAREERS[c].ranks[rankIdx(c, stars)][1];
+function nextRank(c) { const s = starsOf(c); return CAREERS[c].ranks.find(([t]) => t !== null && t > s); }
+
+// skills: XP from every shift gives levels; each level gives 1 point, each promotion 2
+const STATS = [
+  { id: "agi", name: "Agility", max: 5, text: "Move 6% faster per rank." },
+  { id: "dex", name: "Dexterity", max: 5, text: "Finish work 7% faster per rank." },
+  { id: "comp", name: "Composure", max: 5, text: "Tasks and customers wait 6% longer per rank." },
+  { id: "flair", name: "Flair", max: 5, text: "Combo climbs 2 steps higher and scores 4% more per rank." },
+  { id: "grip", name: "Grip", max: 2, text: "Carry one more thing per rank." },
+  { id: "savvy", name: "Savvy", max: 5, text: "Earn 10% more XP and tips per rank." },
+];
+const lvlXP = l => 50 * l * (l - 1);          // total XP needed to reach level l
+function levelOf(xp) { let l = 1; while (xp >= lvlXP(l + 1)) l++; return l; }
+const prof = (c = save.career) => save.rpg[c];
+const skill = (id, c = save.career) => prof(c).sk[id] | 0;
+const spentPts = c => STATS.reduce((a, st) => a + skill(st.id, c), 0);
+const pointsLeft = (c = save.career) => levelOf(prof(c).xp) - 1 + 2 * rankIdx(c) - spentPts(c);
+const carryMax = () => Math.min(4, 2 + skill("grip") + (save.career === "bar" ? (save.upg.tray ? 1 : 0) : (rankIdx("eng") >= 1 ? 1 : 0)));
+function mods(career) {          // everything skills and ranks change in a shift
+  const ri = rankIdx(career), eng = career === "eng";
+  return {
+    patMul: (1 + 0.06 * skill("comp")) * (!eng && ri >= 1 ? 1.1 : 1),
+    comboCap: 8 + 2 * skill("flair"),
+    scoreMul: (1 + 0.04 * skill("flair")) * (eng && ri >= 3 ? 1.15 : 1) * (!eng && ri >= 3 ? 1.2 : 1),
+    creditMul: (1 + 0.1 * skill("savvy")) * (!eng && ri >= 2 ? 1.2 : 1),
+    xpMul: 1 + 0.1 * skill("savvy"),
+    callMul: eng && ri >= 2 ? 1.3 : 1,
+    alertMul: eng && ri >= 4 ? 0.6 : 1,
+    pips: CAREERS[career].pips[ri],
+  };
+}
 
 // ================================================================ audio
 let ac = null;
@@ -207,6 +297,9 @@ const sfx = {
   task: () => beep(1200, 0.04, "sine", 0.04),
   alert: () => { for (let i = 0; i < 3; i++) setTimeout(() => beep(700, 0.18, "sawtooth", 0.05, -200), i * 260); },
   star: () => beep(1320, 0.15, "triangle", 0.07),
+  ring: () => { for (let i = 0; i < 4; i++) setTimeout(() => beep(i % 2 ? 1046 : 1318, 0.09, "sine", 0.05), i * 110); },
+  fanfare: () => [523, 659, 784, 1046, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, i > 3 ? 0.5 : 0.16, "triangle", 0.08), [0, 150, 300, 450, 700, 850][i])),
+  level: () => [784, 988, 1175].forEach((f, i) => setTimeout(() => beep(f, 0.12, "square", 0.04), i * 90)),
 };
 
 // ================================================================ rooms
@@ -250,13 +343,14 @@ function startShift(career, n) {
   G = {
     cfg, stations, st: Object.fromEntries(stations.map(s => [s.id, s])),
     t: 0, spawnT: 1.2, tasks: [], custs: [], toasts: [], sparks: [],
-    p: { x: 3, y: 2.6, path: [], hands: [], work: null, queue: [], face: 1, bob: 0 },
-    speed: 3.1 * race.speed, workMul: race.work, perfect: race.perfect,
+    p: { x: 4.6, y: 6.9, path: [], hands: [], work: null, queue: [], face: 1, bob: 0 },
+    speed: 3.1 * race.speed * (1 + 0.06 * skill("agi")), workMul: race.work / (1 + 0.07 * skill("dex")), perfect: race.perfect,
+    ...mods(career), tip: null, firstDone: false, youT: 4.5, introCust: 0,
     score: 0, combo: 0, bestCombo: 0, done: 0, missed: 0, credits: 0, alert: null, alertsDone: [], shake: 0,
     tables: {},
   };
   for (const s of stations) if (s.kind === "table") G.tables[s.id] = { cust: null, dirty: false };
-  if (career === "bar") G.p = { ...G.p, x: 2.5, y: 1.8 };
+  if (career === "bar") G.p = { ...G.p, x: 5.0, y: 2.1 };
   mode = "play";
   show(null);
   beep(440, 0.1, "triangle", 0.05); setTimeout(() => beep(660, 0.12, "triangle", 0.05), 110);
@@ -276,33 +370,35 @@ function toast(txt, gx, gy, col = "#24202e", up = 0) {
 
 function freeTaskStations(type) { return ENG[type].st.filter(id => !G.tasks.some(t => t.st === id)); }
 
-function spawnEng() {
-  const kinds = G.cfg.kinds.filter(k => freeTaskStations(k).length);
+function spawnEng(force) {
+  const kinds = (force ? [force] : G.cfg.kinds).filter(k => freeTaskStations(k).length);
   if (!kinds.length) return;
   const weights = { spike: 4, call: 2, leak: 2, coolant: 1.4 };
   let r = Math.random() * kinds.reduce((a, k) => a + weights[k], 0), type = kinds[0];
   for (const k of kinds) { r -= weights[k]; if (r <= 0) { type = k; break; } }
   const def = ENG[type], free = freeTaskStations(type), id = free[Math.floor(Math.random() * free.length)];
-  const pat = def.pat * (G.alert?.kind === "red" ? 0.75 : 1) * (G.cfg.n >= 8 ? 0.9 : 1);
+  const pat = def.pat * (G.alert?.kind === "red" ? 0.75 : 1) * (G.cfg.n >= 8 ? 0.9 : 1) * G.patMul * (type === "call" ? G.callMul : 1) * (force ? 1.6 : 1);
   G.tasks.push({ id: uid++, st: id, icon: def.icon, needs: def.needs, work: def.work, pat, patMax: pat, pts: def.pts, label: def.label });
-  sfx.task();
+  if (type === "call") { sfx.ring(); if (force) toast("Bridge to Engineering!", ...G.st[id].a, "#1f8a8a", 95); }
+  else sfx.task();
 }
 
-function spawnCust() {
+function spawnCust(force) {
   const free = Object.entries(G.tables).filter(([, tb]) => !tb.cust && !tb.dirty).map(([id]) => id);
   if (!free.length) return;
   const tid = free[Math.floor(Math.random() * free.length)];
-  const kinds = G.cfg.kinds, race = kinds[Math.floor(Math.random() * kinds.length)];
+  const kinds = G.cfg.kinds, race = force || kinds[Math.floor(Math.random() * kinds.length)];
   const cocktailsOn = kinds.includes("varn");
   let drinks = CUST[race].drinks.filter(d => d !== "cocktail" || cocktailsOn || race === "varn");
   if (!drinks.length) drinks = ["ale"];
   const c = { id: uid++, race, table: tid, x: 9.6, y: 4.9, state: "walk", drink: drinks[Math.floor(Math.random() * drinks.length)], t: 0, mood: 0 };
   G.tables[tid].cust = c; G.custs.push(c);
+  if (force) G.introCust = c.id;
 }
 
 function addOrder(c) {
   const def = CUST[c.race];
-  const pat = def.pat * (save.upg.stools ? 1.25 : 1);
+  const pat = def.pat * (save.upg.stools ? 1.25 : 1) * G.patMul * (G.introCust === c.id ? 1.5 : 1);
   G.tasks.push({ id: uid++, st: c.table, icon: c.drink, needs: c.drink, work: 0.5, pat, patMax: pat, pts: 50, cust: c.id, label: "Order" });
   sfx.task();
 }
@@ -374,8 +470,8 @@ function startWork(time, fn, s) {
 }
 
 function addScore(base, s, perfectOK, extraMul = 1) {
-  const mul = 1 + 0.25 * Math.min(G.combo, 8);
-  let pts = Math.round(base * mul * extraMul);
+  const mul = 1 + 0.25 * Math.min(G.combo, G.comboCap);
+  let pts = Math.round(base * mul * extraMul * G.scoreMul);
   if (perfectOK) pts = Math.round(pts * (1 + G.perfect));
   G.score += pts;
   toast(`+${pts}${perfectOK ? " perfect" : ""}`, ...s.use, perfectOK ? "#1f8a8a" : "#24202e");
@@ -384,6 +480,7 @@ function addScore(base, s, perfectOK, extraMul = 1) {
 
 function completeTask(task) {
   const s = G.st[task.st], p = G.p;
+  if (G.tip && task.icon === G.tip.icon) G.tip.until = Math.min(G.tip.until, G.t + 1.2);
   if (task.needs) p.hands.splice(p.hands.indexOf(task.needs), 1);
   G.tasks = G.tasks.filter(t => t !== task);
   G.combo++; G.bestCombo = Math.max(G.bestCombo, G.combo); G.done++;
@@ -395,11 +492,11 @@ function completeTask(task) {
       extra = CUST[c.race].tip;
       if (CUST[c.race].critic && task.pat / task.patMax < 0.4) { G.score -= 40; toast("Bad review! -40", ...s.a, "#d94a3a", 22); }
       c.state = "drink"; c.t = 0; c.mood = 1;
-      if (CUST[c.race].stamp) { c.needStamp = true; G.tasks.push({ id: uid++, st: c.table, icon: "stamp", needs: null, work: 0.6, pat: 9, patMax: 9, pts: 25, cust: c.id, label: "Stamp" }); }
+      if (CUST[c.race].stamp) { c.needStamp = true; G.tasks.push({ id: uid++, st: c.table, icon: "stamp", needs: null, work: 0.6, pat: 9 * G.patMul, patMax: 9 * G.patMul, pts: 25, cust: c.id, label: "Stamp" }); }
     } else if (c) { c.needStamp = false; c.t = 0; }
   }
   const got = addScore(task.pts, s, perfectOK, extra);
-  if (G.cfg.career === "bar") G.credits += Math.round(got / 10);
+  if (G.cfg.career === "bar") G.credits += Math.round(got / 10 * G.creditMul);
   sfx.done();
   for (let i = 0; i < 10; i++) G.sparks.push({ ...iso(...s.a), vx: (Math.random() - 0.5) * 160, vy: -Math.random() * 180 - 40, t: 0, c: "#ffd23f" });
 }
@@ -422,7 +519,7 @@ function missTask(task) {
 function update(dt) {
   if (mode !== "play") return;
   const cfg = G.cfg;
-  G.t += dt; G.shake = Math.max(0, G.shake - dt);
+  G.t += dt; G.shake = Math.max(0, G.shake - dt); G.youT = Math.max(0, G.youT - dt);
   // alerts
   for (const a of alertTimes(cfg)) {
     if (!G.alertsDone.includes(a.at) && G.t >= a.at) { G.alertsDone.push(a.at); G.alert = { ...a, until: a.at + a.len }; sfx.alert(); }
@@ -430,10 +527,15 @@ function update(dt) {
   if (G.alert && G.t >= G.alert.until) G.alert = null;
   // spawning
   if (G.t < cfg.dur) {
-    G.spawnT -= dt * (G.alert ? (G.alert.kind === "red" ? 2.1 : 1.7) : 1);
+    G.spawnT -= dt * (G.alert ? 1 + ((G.alert.kind === "red" ? 2.1 : 1.7) - 1) * G.alertMul : 1);
     if (G.spawnT <= 0) {
       G.spawnT = cfg.interval * (0.7 + Math.random() * 0.6);
-      cfg.career === "eng" ? spawnEng() : spawnCust();
+      if (cfg.first && !G.firstDone) {          // the shift's new thing comes first, with a tip
+        G.firstDone = true;
+        cfg.career === "eng" ? spawnEng(cfg.first) : spawnCust(cfg.first);
+        if (cfg.tip) G.tip = { text: cfg.tip, until: G.t + 12, icon: cfg.career === "eng" ? ENG[cfg.first].icon : null };
+        if (cfg.career === "eng") G.spawnT += 3;
+      } else cfg.career === "eng" ? spawnEng() : spawnCust();
     }
   }
   // tasks
@@ -584,6 +686,21 @@ function icon(kind, x, y, s = 1) {
   ctx.restore();
 }
 
+// ---------------------------------------------------------------- rank pips
+// officers wear gold diamonds (a hollow one is a half rank); civilians wear brass service studs
+function pipShape(x, y, r, full, career) {
+  const bar = career === "bar", gold = bar ? "#e0a94a" : "#ffd23f", dark = bar ? "#6b4a1a" : "#7a5a12", lw = Math.max(1.5, r * 0.24);
+  if (bar) circ(x, y, r * 0.82, full ? gold : "#14223a", full ? dark : gold, lw);
+  else poly([[x, y - r], [x + r, y], [x, y + r], [x - r, y]], full ? gold : "#14223a", full ? dark : gold, lw);
+  if (full) { ctx.globalAlpha = 0.55; circ(x - r * 0.25, y - r * 0.3, r * 0.22, "#fff8d0", null); ctx.globalAlpha = 1; }
+}
+function pipCanvas(idx, career, r = 7, slots = 4) {
+  const list = CAREERS[career].pips[idx], gap = r * 2.7, w = slots * gap + 4, h = r * 2 + 6;
+  const c = document.createElement("canvas"); c.width = w * 2; c.height = h * 2; c.style.width = w + "px"; c.style.height = h + "px";
+  withCtx(c.getContext("2d"), () => { ctx.setTransform(2, 0, 0, 2, 0, 0); list.forEach((f, i) => pipShape(2 + gap / 2 + i * gap, h / 2, r, f, career)); });
+  return c;
+}
+
 // ---------------------------------------------------------------- stations
 function drawStation(s) {
   const p = iso(...s.a), task = G.tasks.find(t => t.st === s.id), active = !!task;
@@ -675,6 +792,7 @@ function figure(race, x, y, tunic, stripe, opts = {}) {
   if (!sit) { rrect(-7 * wide, -18, 6 * wide, 18 + step, 2, "#383349", C.ink, 1.5); rrect(1 * wide, -18, 6 * wide, 18 - step, 2, "#383349", C.ink, 1.5); }
   rrect(-10 * wide, -40, 20 * wide, 24, 5, tunic, C.ink, 1.5);
   rrect(-10 * wide, -38, 20 * wide, 3, 1, stripe, null);
+  if (opts.pips) opts.pips.forEach((f, i) => { const px = -6.5 * wide + i * 4.4, py = -31; poly([[px, py - 2.2], [px + 2.2, py], [px, py + 2.2], [px - 2.2, py]], f ? "#ffd23f" : "#24202e", f ? "#7a5a12" : "#ffd23f", 0.8); });
   if (race === "varn") { ell(-11 * wide, -38, 8, 5, "#9c6b3a", C.ink, 1.5); ell(11 * wide, -38, 8, 5, "#9c6b3a", C.ink, 1.5); }
   // head
   const hy = -50;
@@ -711,12 +829,13 @@ function drawBubble(t) {
 function drawHUD() {
   const cfg = G.cfg, left = Math.max(0, cfg.dur - G.t);
   rrect(10, 10, W - 20, 52, 12, "#efe6d6ee", "#c9bca3", 2);
-  txt(`${cfg.n}. ${cfg.title}`, 26, 36, 18, C.ink, "left");
+  G.pips.forEach((f, i) => pipShape(30 + i * 15, 36, 6, f, cfg.career));
+  txt(`${cfg.n}. ${cfg.title}`, 34 + G.pips.length * 15, 36, 16, C.ink, "left");
   rrect(330, 26, 200, 18, 9, "#d8ccb4", null);
   rrect(330, 26, 200 * (left / cfg.dur), 18, 9, left < 15 ? "#d94a3a" : "#1f8a8a", null);
   txt(`${Math.ceil(left)} s`, 430, 35, 13, "#fff");
   txt(`${G.score}`, 600, 30, 22, C.ink); txt(`goal ${cfg.goal}`, 600, 50, 11, "#6b6480");
-  txt(`x${(1 + 0.25 * Math.min(G.combo, 8)).toFixed(2)}`, 690, 30, 20, G.combo ? "#1f8a8a" : "#9a93a8"); txt(`combo ${G.combo}`, 690, 50, 11, "#6b6480");
+  txt(`x${(1 + 0.25 * Math.min(G.combo, G.comboCap)).toFixed(2)}`, 690, 30, 20, G.combo ? "#1f8a8a" : "#9a93a8"); txt(`combo ${G.combo}`, 690, 50, 11, "#6b6480");
   // hands
   txt("hands", 772, 26, 11, "#6b6480");
   for (let i = 0; i < carryMax(); i++) { rrect(752 + i * 30, 34, 26, 22, 6, "#f8f2e6", "#c9bca3", 1.5); if (G.p.hands[i]) icon(G.p.hands[i], 765 + i * 30, 45, 0.62); }
@@ -727,9 +846,13 @@ function drawHUD() {
     rrect(W / 2 - 120, 70, 240, 34, 10, red ? (fl ? "#d94a3a" : "#a8332a") : (fl ? "#ffd23f" : "#e0a41c"), null);
     txt(red ? (cfg.career === "bar" ? "RED ALERT: TURBULENCE" : "RED ALERT") : "YELLOW ALERT", W / 2, 87, 17, red ? "#fff" : C.ink);
   }
-  if (cfg.n === 1 && G.t < 9) {
-    rrect(W / 2 - 230, H - 62, 460, 44, 12, "#24202eee", null);
-    txt(cfg.career === "eng" ? "Tap a sparking junction to walk over and fix it." : "Tap the ale tap, then the customer's table. Clear glasses to the sink.", W / 2, H - 40, 15, "#fff");
+  if (G.tip && G.t < G.tip.until) {
+    ctx.font = '700 15px "Chakra Petch", system-ui, sans-serif';
+    const w = Math.min(W - 40, ctx.measureText(G.tip.text).width + 60);
+    ctx.globalAlpha = Math.min(1, (G.tip.until - G.t) * 2);
+    rrect(W / 2 - w / 2, H - 66, w, 46, 12, "#24202eee", "#7fe0d6", 2);
+    txt(G.tip.text, W / 2, H - 43, 15, "#fff");
+    ctx.globalAlpha = 1;
   }
 }
 
@@ -752,7 +875,11 @@ function render() {
   const P = G.p;
   things.push({ d: P.x + P.y + 0.05, f: () => {
     const p = iso(P.x, P.y), eng = G.cfg.career === "eng";
-    figure(save.race, p.x, p.y, eng ? "#d9822b" : "#2b2b33", eng ? "#ffd08a" : "#f4f4f0", { bob: P.path.length ? P.bob : 0, face: P.face, bowtie: !eng });
+    figure(save.race, p.x, p.y, eng ? "#d9822b" : "#2b2b33", eng ? "#ffd08a" : "#f4f4f0", { bob: P.path.length ? P.bob : 0, face: P.face, bowtie: !eng, pips: G.pips });
+    if (G.youT > 0) {
+      const b = Math.sin(G.t * 7) * 4, a = Math.min(1, G.youT);
+      ctx.globalAlpha = a; poly([[p.x - 9, p.y - 104 + b], [p.x + 9, p.y - 104 + b], [p.x, p.y - 92 + b]], "#7fe0d6"); txt("YOU", p.x, p.y - 116 + b, 14, "#7fe0d6"); ctx.globalAlpha = 1;
+    }
     P.hands.forEach((h, i) => icon(h, p.x - 14 + i * 14, p.y - 76, 0.5));
     if (P.work) { rrect(p.x - 22, p.y - 92, 44, 8, 4, "#24202e", null); rrect(p.x - 21, p.y - 91, 42 * Math.min(1, P.work.t / P.work.time), 6, 3, "#7fe0d6", null); }
   } });
@@ -822,8 +949,13 @@ function hub() {
   const c = save.career, st = starsOf(c), nr = nextRank(c);
   $("hubTitle").textContent = `${rankOf(c)} · ${RACES[save.race].name} ${CAREERS[c].short}`;
   $("hubSub").textContent = c === "eng" ? "Engineering, deck 9 of the Wayfarer." : "The observation lounge, deck 2 of the Wayfarer.";
-  $("hubRank").innerHTML = `<div class="goal"><span class="stars">★</span><span></span></div>`;
-  $("hubRank").querySelector("span:last-child").textContent = `${st} of 30 stars` + (nr ? ` · ${nr[0] - st} more for ${nr[1]}` : " · top rank in this prototype") + (c === "bar" ? ` · ${save.credits} credits` : (st >= 12 ? " · tool belt: carry 3" : ""));
+  const rr = $("hubRank"); rr.innerHTML = "";
+  const row = document.createElement("div"); row.className = "rankrow";
+  row.append(pipCanvas(rankIdx(c), c, 8));
+  const rd = document.createElement("div"); rd.innerHTML = "<b></b><br><small></small>";
+  rd.querySelector("b").textContent = rankOf(c);
+  rd.querySelector("small").textContent = `★ ${st} of 30 stars · ` + (nr ? `${nr[0] - st} more for ${nr[1]}` : c === "eng" ? "Captain needs a ship of your own (after this prototype)" : "top of the trade") + (c === "bar" ? ` · ${save.credits} credits` : "");
+  row.append(rd); rr.append(row);
   const box = $("hubShifts"); box.innerHTML = "";
   const unlocked = save[c].findIndex(s => s === 0);
   SHIFTS[c].forEach(([title], i) => {
@@ -835,6 +967,22 @@ function hub() {
     b.querySelector(".stars").innerHTML = "★".repeat(save[c][i]) + "<i>" + "★".repeat(3 - save[c][i]) + "</i>";
     b.onclick = () => brief(i + 1); box.append(b);
   });
+  const pf = prof(c), L = levelOf(pf.xp), pts = pointsLeft(c), lo = lvlXP(L), hi = lvlXP(L + 1);
+  const sk = $("hubSkills");
+  sk.innerHTML = `<h3 style="margin-top:16px">Skills</h3>
+    <div class="rankrow"><b class="lvl">Level ${L}</b><div class="xp"><i style="width:${Math.round(100 * (pf.xp - lo) / (hi - lo))}%"></i></div>
+    <small>${pf.xp} / ${hi} XP</small><span class="badge">${pts} skill point${pts === 1 ? "" : "s"}</span></div>
+    <p class="note" style="margin:2px 0 6px">Every shift earns XP (score and stars). Each new level gives 1 skill point; each promotion gives 2.</p>
+    <div class="skills"></div>`;
+  for (const stt of STATS) {
+    const n = skill(stt.id, c), el = document.createElement("div"); el.className = "skill";
+    el.innerHTML = `<div><b></b> <span class="dots">${"●".repeat(n)}<i>${"●".repeat(stt.max - n)}</i></span><small></small></div><button aria-label="Raise">+</button>`;
+    el.querySelector("b").textContent = stt.name; el.querySelector("small").textContent = stt.text;
+    const bt = el.querySelector("button"); bt.setAttribute("aria-label", "Raise " + stt.name);
+    bt.disabled = pts <= 0 || n >= stt.max;
+    bt.onclick = () => { pf.sk[stt.id] = n + 1; writeSave(); sfx.level(); hub(); };
+    sk.querySelector(".skills").append(el);
+  }
   const up = $("hubUpg"); up.innerHTML = "";
   if (c === "bar") {
     up.innerHTML = "<h3 style='margin-top:16px'>Lounge upgrades</h3>";
@@ -874,21 +1022,83 @@ $("bBriefBack").onclick = hub;
 function endShift() {
   mode = "menu";
   const cfg = G.cfg, tot = G.done + G.missed, r = { score: G.score, sat: tot ? G.done / tot : 1, best: G.bestCombo };
-  const stars = goals(cfg, r).filter(g => g[1]).length, c = cfg.career, before = rankOf(c);
+  const stars = goals(cfg, r).filter(g => g[1]).length, c = cfg.career, before = rankIdx(c);
   save[c][cfg.n - 1] = Math.max(save[c][cfg.n - 1], stars);
   if (c === "bar") save.credits += G.credits;
+  const pf = prof(c), lvBefore = levelOf(pf.xp), xp = Math.round((G.score / 10 + 40 * stars) * G.xpMul);
+  pf.xp += xp;
   writeSave();
-  const after = rankOf(c);
+  const after = rankIdx(c), lvAfter = levelOf(pf.xp);
   $("reTitle").textContent = stars ? `Shift ${cfg.n} complete` : `Shift ${cfg.n}: rough one`;
   $("reStars").innerHTML = "★".repeat(stars) + `<span style="color:#cfc4ae">${"★".repeat(3 - stars)}</span>`;
   $("reGoals").innerHTML = goalsHTML(cfg, r) + `<p class="sub">Score ${r.score} · done ${G.done} · missed ${G.missed} · best combo ${r.best}${c === "bar" ? ` · tips ${G.credits} credits` : ""}</p>`;
-  $("reMsg").textContent = after !== before ? `Promoted: you are now ${after}!` + (c === "eng" ? " Tool belt: you can carry three things." : " The lounge regulars nod at you now.") : stars ? "" : "No stars this time. Even the Chief had bad shifts. Probably.";
+  const lo = lvlXP(lvAfter), hi = lvlXP(lvAfter + 1);
+  $("reGoals").innerHTML += `<div class="rankrow"><b class="lvl">+${xp} XP</b><div class="xp"><i style="width:${Math.round(100 * (pf.xp - lo) / (hi - lo))}%"></i></div><small>Level ${lvAfter}</small></div>`;
+  $("reMsg").textContent = (lvAfter > lvBefore ? `Level up! You are level ${lvAfter}: +${lvAfter - lvBefore} skill point${lvAfter - lvBefore > 1 ? "s" : ""} to spend in the shift list. ` : "")
+    + (after > before ? "Your stars have earned you a promotion." : stars ? "" : "No stars this time. Even the Chief had bad shifts. Probably.");
   $("bNext").disabled = !(stars > 0 && cfg.n < 10);
+  pendingPromo = after > before ? { c, from: before, to: after } : null;
+  resultButtons();
   for (let i = 0; i < stars; i++) setTimeout(sfx.star, 200 + i * 220);
+  if (lvAfter > lvBefore) setTimeout(sfx.level, 300 + stars * 220);
   G = null;
   show("ovResult");
 }
 $("bNext").onclick = () => brief(briefN + 1);
+
+// ---------------------------------------------------------------- promotion ceremony
+let pendingPromo = null, promoAnim = null;
+function resultButtons() {
+  $("bPromo").hidden = !pendingPromo;
+  for (const id of ["bNext", "bRetry", "bHub"]) $(id).hidden = !!pendingPromo;
+}
+function showPromo({ c, from, to }) {
+  const car = CAREERS[c];
+  $("prFrom").textContent = `${car.ranks[from][1]}  →`;
+  $("prTitle").textContent = car.ranks[to][1];
+  $("prQuote").textContent = `"${car.quotes[to]}"`;
+  $("prCite").textContent = car.boss;
+  const perks = []; for (let i = from + 1; i <= to; i++) { if (car.perks[i]) perks.push(car.perks[i]); perks.push("+2 skill points"); }
+  $("prPerks").innerHTML = ""; for (const p of perks) { const sp = document.createElement("span"); sp.className = "perk"; sp.textContent = p; $("prPerks").append(sp); }
+  const lad = $("prLadder"); lad.innerHTML = "";
+  car.ranks.forEach(([t, name], i) => {
+    const d = document.createElement("div"); if (i === to) d.className = "now";
+    d.append(pipCanvas(i, c, 6)); const b = document.createElement("span"); b.textContent = name; d.append(b);
+    const sm = document.createElement("small"); sm.textContent = t === null ? "own ship" : i === to ? "you" : `★ ${t}`; d.append(sm);
+    lad.prepend(d);
+  });
+  show("ovPromo"); sfx.fanfare();
+  promoAnim = { c, from, to, t0: performance.now(), k: $("promoCv").getContext("2d"), sp: [], fired: {} };
+  requestAnimationFrame(promoFrame);
+}
+function promoFrame(now) {
+  const A = promoAnim; if (!A) return;
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const t = still ? 99 : (now - A.t0) / 1000, list = CAREERS[A.c].pips[A.to], old = CAREERS[A.c].pips[A.from];
+  withCtx(A.k, () => {
+    ctx.setTransform(2, 0, 0, 2, 0, 0); ctx.clearRect(0, 0, 360, 150);
+    ctx.save(); ctx.translate(180, 75); ctx.rotate(t * 0.25);
+    for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(220, -30); ctx.lineTo(220, 30); ctx.closePath(); ctx.fillStyle = `rgba(255,210,63,${i % 2 ? 0.1 : 0.05})`; ctx.fill(); }
+    ctx.restore();
+    const r = 20, gap = 52, x0 = 180 - (list.length - 1) * gap / 2;
+    let j = 0;
+    list.forEach((f, i) => {
+      const x = x0 + i * gap, changed = i >= old.length || old[i] !== f;
+      if (!changed) return pipShape(x, 75, r, f, A.c);
+      const ta = 0.7 + 0.35 * j++, u = t - ta;
+      if (u < 0) { if (i < old.length) pipShape(x, 75, r, old[i], A.c); return; }
+      if (!A.fired[i]) { A.fired[i] = 1; if (!still) { beep(1568, 0.12, "triangle", 0.06); for (let q = 0; q < 26; q++) { const a = Math.random() * 6.28, v = 60 + Math.random() * 140; A.sp.push({ x, y: 75, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0 }); } } }
+      const sc = u < 0.22 ? 2.6 - 1.6 * (u / 0.22) : 1 + 0.14 * Math.sin((u - 0.22) * 18) * Math.exp(-(u - 0.22) * 5);
+      ctx.save(); ctx.translate(x, 75); ctx.scale(sc, sc); ctx.globalAlpha = Math.min(1, u * 6); pipShape(0, 0, r, f, A.c); ctx.restore(); ctx.globalAlpha = 1;
+    });
+    const dt = 1 / 60;
+    for (const p of A.sp) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.97; p.vy *= 0.97; circ(p.x, p.y, 2.6 * (1 - p.t), p.t < 0.5 ? "#fff8d0" : "#ffd23f", null); }
+    A.sp = A.sp.filter(p => p.t < 1);
+  });
+  if (!still) requestAnimationFrame(promoFrame);
+}
+$("bPromo").onclick = () => showPromo(pendingPromo);
+$("bPromoOk").onclick = () => { promoAnim = null; pendingPromo = null; resultButtons(); show("ovResult"); sfx.done(); };
 $("bRetry").onclick = () => brief(briefN);
 $("bHub").onclick = hub;
 
@@ -916,7 +1126,7 @@ function start(data) {
 }
 window.claude?.hot?.snapshot?.(() => ({ save }));
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
-window.__deck = { step: dt => update(dt), get G() { return G; }, get save() { return save; }, enqueue: id => enqueue(id), startShift: (c, n) => startShift(c, n), setSave: s => { save = s; } };
+window.__deck = { showPromo: p => { $("ovResult").classList.add("on"); showPromo(p); }, step: dt => update(dt), get G() { return G; }, get save() { return save; }, enqueue: id => enqueue(id), startShift: (c, n) => startShift(c, n), setSave: s => { save = migrate(s); } };
 }
 </script>
 </body>
