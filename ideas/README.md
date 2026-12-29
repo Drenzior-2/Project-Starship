@@ -9,6 +9,7 @@ Nothing here is decided; each folder is one idea, with its source files kept so 
 | [`art/races/`](art/races/README.md) | Concept art for humans and the ten other races: a card per race, a sheet of them all and the playable races to scale. |
 | [`art/classes/`](art/classes/README.md) | Every playable race in every job: four civilian trades and six Survey Service divisions. |
 | [`art/ships/`](art/ships/README.md) | Concept art for the ships: the six Concord classes and a signature ship for each race. |
+| [`../prototype/`](../prototype/README.md) | The first playable prototype of the MVP: one HTML file, Engineering Ensign or Bartender, human or Space Elf, ten shifts each. |
 | [`kestrel-explorer/`](kestrel-explorer/) | An original starship design (the Kestrel-class explorer) as a parametric OpenSCAD model, with 3D-printable parts and renders. The first ship every player is given. |
 
 ## Platform notes

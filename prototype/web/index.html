@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deck Shift</title>
+<meta name="claude:search" content="Deck Shift is a time-management game about life aboard a starship, played in shifts on an isometric deck. Play a human or Space Elf as an engineering ensign keeping the ship running, or as the bartender of the observation lounge serving alien customers. Tap stations to fix, fetch and serve against the clock, earn up to three stars a shift, get promoted and buy upgrades. Similar to restaurant-dash style games, in a retro space-exploration setting.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0e1424;--panel:#efe6d6;--panel2:#e2d6c0;--ink:#24202e;--teal:#1f8a8a;--amber:#d9822b;--sky:#7fe0d6;--red:#d94a3a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow:hidden;color-scheme:dark}
+#stage{position:fixed;inset:0;display:grid;place-items:center}
+canvas{display:block;touch-action:none;border-radius:14px;box-shadow:0 0 0 3px #2a3350,0 20px 60px #0008}
+.ov{position:fixed;inset:0;display:none;place-items:center;padding:16px;background:#0b1020cc;overflow:auto}
+.ov.on{display:grid}
+.card{background:var(--panel);border-radius:18px;padding:22px 24px;max-width:860px;width:100%;box-shadow:0 0 0 4px #c9bca3,0 24px 60px #0009}
+h1,h2,h3{font-family:"Chakra Petch",system-ui,sans-serif;margin:0 0 8px;line-height:1.05}
+h1{font-size:48px;color:#14334a}
+h2{font-size:30px;color:#14334a}
+h3{font-size:19px}
+p{margin:0 0 10px}
+.sub{color:#5a5468}
+button{font:700 17px "Chakra Petch",system-ui,sans-serif;min-height:46px;padding:8px 18px;border-radius:12px;border:0;background:var(--teal);color:#fff;cursor:pointer}
+button:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+button.alt{background:#d8ccb4;color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;margin:10px 0 6px}
+.opt{display:flex;gap:12px;align-items:center;text-align:left;background:#f8f2e6;color:var(--ink);border:3px solid transparent;padding:10px 12px;min-height:96px;font:inherit}
+.opt[aria-pressed=true]{border-color:var(--teal);background:#fff}
+.opt b{font-family:"Chakra Petch";font-size:18px;display:block}
+.opt small{display:block;color:#5a5468;line-height:1.35}
+.opt canvas{box-shadow:none;border-radius:8px;flex:none;background:#e9dfcc}
+.shifts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
+.shift{display:block;text-align:left;background:#f8f2e6;color:var(--ink);padding:10px 12px;min-height:84px;font:inherit}
+.shift b{font-family:"Chakra Petch";display:block}
+.stars{color:#c9a24a;letter-spacing:2px;font-size:18px}
+.stars i{color:#cfc4ae;font-style:normal}
+.goal{display:flex;gap:8px;align-items:center;padding:6px 10px;background:#f8f2e6;border-radius:10px;margin:6px 0}
+.goal.ok{background:#dff3e2}
+.badge{display:inline-block;padding:2px 10px;border-radius:99px;background:var(--teal);color:#fff;font:700 13px "Chakra Petch"}
+.big{font:700 40px "Chakra Petch";color:#c9a24a;letter-spacing:6px}
+.upg{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:8px 12px;background:#f8f2e6;border-radius:12px;margin:6px 0;flex-wrap:wrap}
+.note{font-size:13px;color:#6b6480;margin-top:12px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="cv" aria-label="Game deck"></canvas></div>
+
+<div class="ov on" id="ovTitle"><div class="card">
+  <span class="badge">Prototype</span>
+  <h1>Deck Shift</h1>
+  <p class="sub">Life aboard the Kestrel-class explorer <i>Wayfarer</i>. Fix the ship as an engineering ensign, or run the observation lounge bar. One shift at a time.</p>
+  <div class="row"><button id="bNew">New life</button><button id="bCont" class="alt">Continue</button></div>
+  <p class="note">Tap or click a station to walk there and use it. Tap several to queue them up. Works with mouse or touch.</p>
+</div></div>
+
+<div class="ov" id="ovCreate"><div class="card">
+  <h2>Who are you?</h2>
+  <h3>Race</h3>
+  <div class="pick" id="pRace"></div>
+  <h3>Career</h3>
+  <div class="pick" id="pCareer"></div>
+  <div class="row"><button id="bCreate">Report for duty</button><button id="bCreateBack" class="alt">Back</button></div>
+</div></div>
+
+<div class="ov" id="ovHub"><div class="card">
+  <div class="row" style="margin:0;justify-content:space-between"><h2 id="hubTitle"></h2><button id="bLife" class="alt">Change life</button></div>
+  <p class="sub" id="hubSub"></p>
+  <div id="hubRank"></div>
+  <div class="shifts" id="hubShifts"></div>
+  <div id="hubUpg"></div>
+</div></div>
+
+<div class="ov" id="ovBrief"><div class="card" style="max-width:560px">
+  <span class="badge" id="brNum"></span>
+  <h2 id="brTitle"></h2>
+  <p id="brText"></p>
+  <div id="brGoals"></div>
+  <div class="row"><button id="bGo">Start shift</button><button id="bBriefBack" class="alt">Back</button></div>
+</div></div>
+
+<div class="ov" id="ovResult"><div class="card" style="max-width:560px">
+  <h2 id="reTitle"></h2>
+  <div class="big" id="reStars"></div>
+  <div id="reGoals"></div>
+  <p id="reMsg"></p>
+  <div class="row"><button id="bNext">Next shift</button><button id="bRetry" class="alt">Retry</button><button id="bHub" class="alt">Shift list</button></div>
+</div></div>
+
+<div class="ov" id="ovPause"><div class="card" style="max-width:420px">
+  <h2>Paused</h2>
+  <div class="row"><button id="bResume">Resume</button><button id="bQuit" class="alt">Leave shift</button></div>
+</div></div>
+
+<script>
+{
+// ================================================================ data
+const W = 960, H = 600, TW = 72, TH = 36, GW = 10, GH = 8, WALL = 118;
+const OX = W / 2 - (GW - GH) * TW / 4, OY = 168;
+const iso = (gx, gy) => ({ x: OX + (gx - gy) * TW / 2, y: OY + (gx + gy) * TH / 2 });
+
+const RACES = {
+  human: { name: "Human", perk: "Balanced: normal speed. Perfect work (done with more than half the time left) scores +25%.", speed: 1, work: 1, perfect: 0.25 },
+  elf: { name: "Space Elf", perk: "Slow and graceful: moves and works slower, but perfect work scores double.", speed: 0.72, work: 1.2, perfect: 1.0 },
+};
+const CAREERS = {
+  eng: { name: "Engineering Ensign", short: "Engineering", perk: "Keep the Wayfarer running: power spikes, bridge calls, leaks and a warm core.",
+         ranks: [[0, "Ensign"], [12, "Lieutenant (j.g.)"], [22, "Lieutenant"]] },
+  bar: { name: "Bartender", short: "Bartender", perk: "Run the observation lounge: pour, serve and clear for a galaxy of thirsty customers.",
+         ranks: [[0, "Apprentice"], [12, "Journeyman"], [22, "Owner"]] },
+};
+
+// engineering tasks
+const ENG = {
+  spike: { st: ["jA", "jB", "jC"], icon: "spike", needs: null, work: 1.2, pat: 14, pts: 40, label: "Power spike" },
+  call: { st: ["comm"], icon: "call", needs: null, work: 0.8, pat: 8, pts: 35, label: "Bridge call" },
+  leak: { st: ["c1", "c2"], icon: "leak", needs: "patch", work: 1.4, pat: 22, pts: 65, label: "Conduit leak" },
+  coolant: { st: ["core"], icon: "coolant", needs: "canister", work: 1.2, pat: 25, pts: 75, label: "Core running hot" },
+};
+// bar customers
+const CUST = {
+  human: { drinks: ["ale", "cocktail"], pat: 22, tip: 1.0, decide: 0.6 },
+  kett: { drinks: ["ale"], pat: 12, tip: 1.6, decide: 0.2 },
+  elf: { drinks: ["wine"], pat: 32, tip: 1.1, decide: 1.5 },
+  varn: { drinks: ["cocktail"], pat: 20, tip: 1.2, decide: 0.8, stamp: true },
+  thrumm: { drinks: ["rock"], pat: 34, tip: 1.0, decide: 2.5 },
+  vessari: { drinks: ["wine", "cocktail"], pat: 18, tip: 1.3, decide: 0.8, critic: true },
+};
+const ITEM_NAME = { patch: "patch kit", canister: "coolant", ale: "synth-ale", wine: "wine", cocktail: "cocktail", rock: "rockbrew", glass: "empty glass" };
+
+const SHIFTS = {
+  eng: [
+    ["First shift", "Welcome aboard the Wayfarer, Ensign. Chief Teel wants the power junctions kept calm. Tap a sparking junction to walk over and fix it.", ["spike"], ""],
+    ["Bridge on the line", "The bridge calls when it's bored. Answer the comm panel before it stops ringing.", ["spike", "call"], ""],
+    ["Leaky conduits", "Conduits leak in a nebula. Grab a patch kit from the locker, then patch the leak. You can carry two things.", ["spike", "call", "leak"], ""],
+    ["Yellow Alert drill", "The Captain is running a drill. Expect a Yellow Alert: everything happens faster for a while.", ["spike", "call", "leak"], "y"],
+    ["Running hot", "Sunlight off the Varn border warms the core. Bring coolant canisters from the rack before it overheats.", ["spike", "call", "leak", "coolant"], "y"],
+    ["Red Alert", "A gravity storm from the old war of the Glowy Ones and the Rocks. Red Alert means less time for everything.", ["spike", "call", "leak", "coolant"], "yr"],
+    ["Short-handed", "Half of engineering has space flu. It's you and the junctions.", ["spike", "call", "leak", "coolant"], "y"],
+    ["Gubbins parts", "The Quartermaster bought cheap Gubbins spares. Everything breaks more often.", ["spike", "call", "leak", "coolant"], "yr"],
+    ["Inspection eve", "A Varn inspection is due. Keep it fast and keep it clean.", ["spike", "call", "leak", "coolant"], "yr"],
+    ["The Chief's test", "Chief Teel is watching. Three stars and he might even rumble approvingly.", ["spike", "call", "leak", "coolant"], "yrr"],
+  ],
+  bar: [
+    ["Opening night", "The observation lounge is yours. Pour synth-ale at the tap, serve it at the table, then carry the empty glass to the sink.", ["human"], ""],
+    ["Kett rush", "A Kett courier crew is on shore leave. They order fast and tip big. Don't keep them waiting.", ["human", "kett"], ""],
+    ["Elegant company", "Space Elves want wine from the bottle shelf. They are patient. Mostly. They will notice.", ["human", "kett", "elf"], ""],
+    ["Paperwork night", "Varn officers drink cocktails, and every drink must be stamped after serving. Tap their table again.", ["human", "elf", "varn"], ""],
+    ["Rock and rumble", "The Thrumm engineers are off shift. Rockbrew from the grinder, served slow and sure.", ["human", "kett", "varn", "thrumm"], ""],
+    ["The critic", "A Vessari critic is aboard. Serve them late and the review costs you reputation.", ["human", "elf", "thrumm", "vessari"], ""],
+    ["Yellow Alert", "The ship's on Yellow Alert. People drink faster when they're nervous.", ["human", "kett", "elf", "varn", "thrumm", "vessari"], "y"],
+    ["Turbulence", "Red Alert: the lounge shakes, and nervous customers lose patience fast.", ["human", "kett", "elf", "varn", "thrumm", "vessari"], "yr"],
+    ["The ambassador's party", "Everyone is here. Everyone is thirsty.", ["human", "kett", "elf", "varn", "thrumm", "vessari"], "yr"],
+    ["Ship's best", "Three stars here and the whole deck talks about you for a year.", ["human", "kett", "elf", "varn", "thrumm", "vessari"], "yrr"],
+  ],
+};
+const UPGRADES = [
+  { id: "mixer", name: "Fast mixer", text: "Cocktails take 1.1 s instead of 1.8 s.", cost: 120 },
+  { id: "stools", name: "Comfy stools", text: "Customers wait 25% longer.", cost: 180 },
+  { id: "tray", name: "Serving tray", text: "Carry three things instead of two.", cost: 220 },
+];
+
+function shiftCfg(career, n) {     // n = 1..10
+  const [title, brief, kinds, alerts] = SHIFTS[career][n - 1];
+  const dur = 75 + 5 * n;
+  const goal = career === "eng" ? 450 + 110 * n : 500 + 150 * n;
+  return { career, n, title, brief, kinds, alerts, dur, goal, comboGoal: 4 + Math.floor(n / 2), sat: 0.85,
+           interval: career === "eng" ? Math.max(1.7, 5.4 - 0.37 * n) : Math.max(2.2, 6.6 - 0.45 * n) };
+}
+
+// ================================================================ save
+const KEY = "deckshift.v1";
+let save = null;
+function blankSave() { return { v: 1, race: "human", career: "eng", eng: Array(10).fill(0), bar: Array(10).fill(0), credits: 0, upg: {} }; }
+function loadSave(d) {
+  try { save = d?.save || JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { save = null; }
+  if (!save || save.v !== 1) save = null;
+}
+function writeSave() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
+const starsOf = c => save[c].reduce((a, b) => a + b, 0);
+function rankOf(c, stars = starsOf(c)) { let r = CAREERS[c].ranks[0][1]; for (const [s, n] of CAREERS[c].ranks) if (stars >= s) r = n; return r; }
+function nextRank(c) { const s = starsOf(c); return CAREERS[c].ranks.find(([t]) => t > s); }
+const carryMax = () => (save.career === "bar" ? (save.upg.tray ? 3 : 2) : (starsOf("eng") >= 12 ? 3 : 2));
+
+// ================================================================ audio
+let ac = null;
+function beep(f = 660, d = 0.08, type = "square", vol = 0.05, slide = 0) {
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, f + slide), t + d);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + 0.02);
+  } catch (e) {}
+}
+const sfx = {
+  tap: () => beep(880, 0.05, "square", 0.03),
+  done: () => { beep(660, 0.07, "triangle", 0.06); setTimeout(() => beep(990, 0.09, "triangle", 0.06), 70); },
+  miss: () => beep(220, 0.25, "sawtooth", 0.05, -120),
+  pick: () => beep(520, 0.06, "triangle", 0.05),
+  task: () => beep(1200, 0.04, "sine", 0.04),
+  alert: () => { for (let i = 0; i < 3; i++) setTimeout(() => beep(700, 0.18, "sawtooth", 0.05, -200), i * 260); },
+  star: () => beep(1320, 0.15, "triangle", 0.07),
+};
+
+// ================================================================ rooms
+function engRoom() {
+  return [
+    { id: "jA", name: "Junction A", kind: "task", wall: "n", a: [1.6, 0], use: [1.6, 1.0], art: "junction" },
+    { id: "jB", name: "Junction B", kind: "task", wall: "n", a: [4.2, 0], use: [4.2, 1.0], art: "junction" },
+    { id: "comm", name: "Comm panel", kind: "task", wall: "n", a: [6.8, 0], use: [6.8, 1.0], art: "comm" },
+    { id: "c1", name: "Conduit 1", kind: "task", wall: "w", a: [0, 2.2], use: [1.0, 2.2], art: "conduit" },
+    { id: "c2", name: "Conduit 2", kind: "task", wall: "w", a: [0, 4.8], use: [1.0, 4.8], art: "conduit" },
+    { id: "jC", name: "Junction C", kind: "task", wall: "w", a: [0, 7.0], use: [1.0, 7.0], art: "junction" },
+    { id: "core", name: "Warp core", kind: "task", a: [5.2, 4.4], use: [5.2, 5.9], art: "core", r: 0.95 },
+    { id: "locker", name: "Parts locker", kind: "source", item: "patch", time: 0.7, a: [9.2, 2.2], use: [8.3, 2.2], art: "locker" },
+    { id: "rack", name: "Coolant rack", kind: "source", item: "canister", time: 0.9, a: [9.2, 6.0], use: [8.3, 6.0], art: "rack" },
+  ];
+}
+function barRoom() {
+  const mix = save.upg.mixer ? 1.1 : 1.8;
+  return [
+    { id: "tap", name: "Ale tap", kind: "source", item: "ale", time: 0.8, wall: "n", a: [1.5, 0], use: [1.5, 1.0], art: "tap" },
+    { id: "bottles", name: "Wine shelf", kind: "source", item: "wine", time: 1.0, wall: "n", a: [3.6, 0], use: [3.6, 1.0], art: "bottles" },
+    { id: "mixer", name: "Mixer", kind: "source", item: "cocktail", time: mix, wall: "n", a: [5.7, 0], use: [5.7, 1.0], art: "mixer" },
+    { id: "grinder", name: "Rock grinder", kind: "source", item: "rock", time: 1.3, wall: "n", a: [7.8, 0], use: [7.8, 1.0], art: "grinder" },
+    { id: "sink", name: "Sink", kind: "sink", item: "glass", time: 0.6, wall: "w", a: [0, 3.0], use: [1.0, 3.0], art: "sink" },
+    { id: "t1", name: "Table", kind: "table", a: [3.2, 3.6], use: [4.15, 3.6], seat: [3.0, 4.4], art: "table", r: 0.6 },
+    { id: "t2", name: "Table", kind: "table", a: [6.6, 3.6], use: [7.55, 3.6], seat: [6.4, 4.4], art: "table", r: 0.6 },
+    { id: "t3", name: "Table", kind: "table", a: [3.2, 6.4], use: [4.15, 6.4], seat: [3.0, 7.2], art: "table", r: 0.6 },
+    { id: "t4", name: "Table", kind: "table", a: [6.6, 6.4], use: [7.55, 6.4], seat: [6.4, 7.2], art: "table", r: 0.6 },
+  ];
+}
+
+// ================================================================ game state
+let G = null;        // current shift
+let mode = "menu";   // menu | play | pause
+let uid = 1;
+
+function startShift(career, n) {
+  const cfg = shiftCfg(career, n);
+  const stations = career === "eng" ? engRoom() : barRoom();
+  const race = RACES[save.race];
+  G = {
+    cfg, stations, st: Object.fromEntries(stations.map(s => [s.id, s])),
+    t: 0, spawnT: 1.2, tasks: [], custs: [], toasts: [], sparks: [],
+    p: { x: 3, y: 2.6, path: [], hands: [], work: null, queue: [], face: 1, bob: 0 },
+    speed: 3.1 * race.speed, workMul: race.work, perfect: race.perfect,
+    score: 0, combo: 0, bestCombo: 0, done: 0, missed: 0, credits: 0, alert: null, alertsDone: [], shake: 0,
+    tables: {},
+  };
+  for (const s of stations) if (s.kind === "table") G.tables[s.id] = { cust: null, dirty: false };
+  if (career === "bar") G.p = { ...G.p, x: 2.5, y: 1.8 };
+  mode = "play";
+  show(null);
+  beep(440, 0.1, "triangle", 0.05); setTimeout(() => beep(660, 0.12, "triangle", 0.05), 110);
+}
+
+const alertTimes = cfg => {
+  const out = []; const k = cfg.alerts;
+  if (k.includes("y")) out.push({ at: cfg.dur * 0.28, len: 15, kind: "yellow" });
+  if (k.includes("r")) out.push({ at: cfg.dur * 0.58, len: 16, kind: "red" });
+  if (k === "yrr") out.push({ at: cfg.dur * 0.82, len: 12, kind: "red" });
+  return out;
+};
+
+function toast(txt, gx, gy, col = "#24202e", up = 0) {
+  const p = iso(gx, gy); G.toasts.push({ txt, x: p.x, y: p.y - 70 - up, t: 0, col });
+}
+
+function freeTaskStations(type) { return ENG[type].st.filter(id => !G.tasks.some(t => t.st === id)); }
+
+function spawnEng() {
+  const kinds = G.cfg.kinds.filter(k => freeTaskStations(k).length);
+  if (!kinds.length) return;
+  const weights = { spike: 4, call: 2, leak: 2, coolant: 1.4 };
+  let r = Math.random() * kinds.reduce((a, k) => a + weights[k], 0), type = kinds[0];
+  for (const k of kinds) { r -= weights[k]; if (r <= 0) { type = k; break; } }
+  const def = ENG[type], free = freeTaskStations(type), id = free[Math.floor(Math.random() * free.length)];
+  const pat = def.pat * (G.alert?.kind === "red" ? 0.75 : 1) * (G.cfg.n >= 8 ? 0.9 : 1);
+  G.tasks.push({ id: uid++, st: id, icon: def.icon, needs: def.needs, work: def.work, pat, patMax: pat, pts: def.pts, label: def.label });
+  sfx.task();
+}
+
+function spawnCust() {
+  const free = Object.entries(G.tables).filter(([, tb]) => !tb.cust && !tb.dirty).map(([id]) => id);
+  if (!free.length) return;
+  const tid = free[Math.floor(Math.random() * free.length)];
+  const kinds = G.cfg.kinds, race = kinds[Math.floor(Math.random() * kinds.length)];
+  const cocktailsOn = kinds.includes("varn");
+  let drinks = CUST[race].drinks.filter(d => d !== "cocktail" || cocktailsOn || race === "varn");
+  if (!drinks.length) drinks = ["ale"];
+  const c = { id: uid++, race, table: tid, x: 9.6, y: 4.9, state: "walk", drink: drinks[Math.floor(Math.random() * drinks.length)], t: 0, mood: 0 };
+  G.tables[tid].cust = c; G.custs.push(c);
+}
+
+function addOrder(c) {
+  const def = CUST[c.race];
+  const pat = def.pat * (save.upg.stools ? 1.25 : 1);
+  G.tasks.push({ id: uid++, st: c.table, icon: c.drink, needs: c.drink, work: 0.5, pat, patMax: pat, pts: 50, cust: c.id, label: "Order" });
+  sfx.task();
+}
+
+// ---------------------------------------------------------------- player actions
+function enqueue(stId) {
+  const q = G.p.queue;
+  if (q.length >= 4) { toast("Queue full", G.p.x, G.p.y, "#d94a3a"); return; }
+  q.push(stId); sfx.tap();
+  if (!G.p.work && !G.p.path.length && q.length === 1) nextAction();
+}
+
+function planPath(from, to) {
+  const core = G.stations.find(s => s.r && s.art === "core");
+  const tables = G.stations.filter(s => s.kind === "table");
+  const obstacles = [...(core ? [core] : []), ...tables];
+  const pts = [to];
+  for (const o of obstacles) {         // one detour around the first obstacle in the way
+    const [cx, cy] = o.a, r = (o.r || 0.6) + 0.45;
+    const dx = to[0] - from[0], dy = to[1] - from[1], L = Math.hypot(dx, dy) || 1;
+    const t = Math.max(0, Math.min(1, ((cx - from[0]) * dx + (cy - from[1]) * dy) / (L * L)));
+    const px = from[0] + dx * t, py = from[1] + dy * t;
+    if (Math.hypot(px - cx, py - cy) < r && t > 0.05 && t < 0.95) {
+      let nx = -dy / L, ny = dx / L;
+      if ((px - cx) * nx + (py - cy) * ny < 0) { nx = -nx; ny = -ny; }
+      pts.unshift([cx + nx * (r + 0.25), cy + ny * (r + 0.25)]);
+      break;
+    }
+  }
+  return pts.map(([x, y]) => [Math.max(0.6, Math.min(GW - 0.5, x)), Math.max(0.6, Math.min(GH - 0.5, y))]);
+}
+
+function nextAction() {
+  const id = G.p.queue[0];
+  if (!id) return;
+  const s = G.st[id];
+  G.p.path = planPath([G.p.x, G.p.y], s.use);
+}
+
+function arrive() {
+  const id = G.p.queue.shift(), s = G.st[id], p = G.p;
+  const task = G.tasks.find(t => t.st === id);
+  const full = p.hands.length >= carryMax();
+  if (task) {
+    if (task.needs && !p.hands.includes(task.needs)) { toast(`Needs ${ITEM_NAME[task.needs]}`, ...s.use, "#d94a3a"); sfx.miss(); return nextAction(); }
+    return startWork(task.work, () => completeTask(task), s);
+  }
+  if (s.kind === "source") {
+    if (full) { toast("Hands full", ...s.use, "#d94a3a"); return nextAction(); }
+    return startWork(s.time, () => { p.hands.push(s.item); sfx.pick(); }, s);
+  }
+  if (s.kind === "sink") {
+    const i = p.hands.indexOf("glass");
+    if (i < 0) { toast("Nothing to wash", ...s.use, "#6b6480"); return nextAction(); }
+    return startWork(s.time, () => { p.hands.splice(p.hands.indexOf("glass"), 1); addScore(10, s, false); }, s);
+  }
+  if (s.kind === "table") {
+    const tb = G.tables[id];
+    if (tb.dirty) {
+      if (full) { toast("Hands full", ...s.use, "#d94a3a"); return nextAction(); }
+      return startWork(0.3, () => { tb.dirty = false; p.hands.push("glass"); sfx.pick(); }, s);
+    }
+  }
+  nextAction();
+}
+
+function startWork(time, fn, s) {
+  G.p.work = { t: 0, time: time * G.workMul, fn, st: s.id };
+}
+
+function addScore(base, s, perfectOK, extraMul = 1) {
+  const mul = 1 + 0.25 * Math.min(G.combo, 8);
+  let pts = Math.round(base * mul * extraMul);
+  if (perfectOK) pts = Math.round(pts * (1 + G.perfect));
+  G.score += pts;
+  toast(`+${pts}${perfectOK ? " perfect" : ""}`, ...s.use, perfectOK ? "#1f8a8a" : "#24202e");
+  return pts;
+}
+
+function completeTask(task) {
+  const s = G.st[task.st], p = G.p;
+  if (task.needs) p.hands.splice(p.hands.indexOf(task.needs), 1);
+  G.tasks = G.tasks.filter(t => t !== task);
+  G.combo++; G.bestCombo = Math.max(G.bestCombo, G.combo); G.done++;
+  const perfectOK = task.pat / task.patMax > 0.5;
+  let extra = 1;
+  if (task.cust) {
+    const c = G.custs.find(c => c.id === task.cust);
+    if (c && task.label === "Order") {
+      extra = CUST[c.race].tip;
+      if (CUST[c.race].critic && task.pat / task.patMax < 0.4) { G.score -= 40; toast("Bad review! -40", ...s.a, "#d94a3a", 22); }
+      c.state = "drink"; c.t = 0; c.mood = 1;
+      if (CUST[c.race].stamp) { c.needStamp = true; G.tasks.push({ id: uid++, st: c.table, icon: "stamp", needs: null, work: 0.6, pat: 9, patMax: 9, pts: 25, cust: c.id, label: "Stamp" }); }
+    } else if (c) { c.needStamp = false; c.t = 0; }
+  }
+  const got = addScore(task.pts, s, perfectOK, extra);
+  if (G.cfg.career === "bar") G.credits += Math.round(got / 10);
+  sfx.done();
+  for (let i = 0; i < 10; i++) G.sparks.push({ ...iso(...s.a), vx: (Math.random() - 0.5) * 160, vy: -Math.random() * 180 - 40, t: 0, c: "#ffd23f" });
+}
+
+function missTask(task) {
+  G.tasks = G.tasks.filter(t => t !== task);
+  G.combo = 0; G.missed++; G.shake = 0.3; sfx.miss();
+  const s = G.st[task.st];
+  if (task.cust) {
+    const c = G.custs.find(c => c.id === task.cust);
+    if (c) {
+      if (task.label === "Stamp") { toast("Unstamped! Complaint", ...s.a, "#d94a3a"); G.score = Math.max(0, G.score - 20); c.needStamp = false; c.t = 99; }
+      else { c.state = "leave"; c.mood = -1; toast("Left angry", ...s.a, "#d94a3a"); G.tables[c.table].cust = null; c.table = null;
+             if (CUST[c.race].critic) { G.score = Math.max(0, G.score - 40); toast("Bad review! -40", ...s.a, "#d94a3a", 22); } }
+    }
+  } else toast(`${task.label} missed`, ...s.a, "#d94a3a");
+}
+
+// ---------------------------------------------------------------- update
+function update(dt) {
+  if (mode !== "play") return;
+  const cfg = G.cfg;
+  G.t += dt; G.shake = Math.max(0, G.shake - dt);
+  // alerts
+  for (const a of alertTimes(cfg)) {
+    if (!G.alertsDone.includes(a.at) && G.t >= a.at) { G.alertsDone.push(a.at); G.alert = { ...a, until: a.at + a.len }; sfx.alert(); }
+  }
+  if (G.alert && G.t >= G.alert.until) G.alert = null;
+  // spawning
+  if (G.t < cfg.dur) {
+    G.spawnT -= dt * (G.alert ? (G.alert.kind === "red" ? 2.1 : 1.7) : 1);
+    if (G.spawnT <= 0) {
+      G.spawnT = cfg.interval * (0.7 + Math.random() * 0.6);
+      cfg.career === "eng" ? spawnEng() : spawnCust();
+    }
+  }
+  // tasks
+  const drain = G.alert?.kind === "red" && cfg.career === "bar" ? 1.4 : 1;
+  for (const t of [...G.tasks]) { t.pat -= dt * drain; if (t.pat <= 0) missTask(t); }
+  // customers
+  for (const c of G.custs) {
+    c.t += dt;
+    const tgt = c.table ? G.st[c.table].seat : [9.6, 4.9];
+    if (c.state === "walk" || c.state === "leave") {
+      const dx = tgt[0] - c.x, dy = tgt[1] - c.y, d = Math.hypot(dx, dy), sp = 2.4 * dt;
+      if (d > sp) { c.x += dx / d * sp; c.y += dy / d * sp; }
+      else { c.x = tgt[0]; c.y = tgt[1];
+        if (c.state === "walk") { c.state = "decide"; c.t = 0; }
+        else c.gone = true; }
+    } else if (c.state === "decide" && c.t >= CUST[c.race].decide) { c.state = "wait"; addOrder(c); }
+    else if (c.state === "drink" && !c.needStamp && c.t >= 4.5) {
+      c.state = "leave"; G.tables[c.table].dirty = true; G.tables[c.table].cust = null; c.table = null;
+    }
+  }
+  G.custs = G.custs.filter(c => !c.gone);
+  // player
+  const p = G.p;
+  if (p.work) {
+    p.work.t += dt;
+    if (p.work.t >= p.work.time) { const fn = p.work.fn; p.work = null; fn(); nextAction(); }
+  } else if (p.path.length) {
+    const [tx, ty] = p.path[0], dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy), sp = G.speed * dt;
+    if (Math.abs(dx - dy) > 0.01) p.face = dx - dy > 0 ? 1 : -1;
+    p.bob += dt * 10;
+    if (d > sp) { p.x += dx / d * sp; p.y += dy / d * sp; }
+    else { p.x = tx; p.y = ty; p.path.shift(); if (!p.path.length) arrive(); }
+  }
+  // fx
+  for (const s of G.sparks) { s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 420 * dt; }
+  G.sparks = G.sparks.filter(s => s.t < 0.7);
+  for (const tt of G.toasts) tt.t += dt;
+  G.toasts = G.toasts.filter(tt => tt.t < 1.3);
+  if (G.t >= cfg.dur + 0.4) endShift();
+}
+
+// ================================================================ drawing
+const cv = document.getElementById("cv");
+let ctx = cv.getContext("2d");
+function withCtx(k, fn) { const prev = ctx; ctx = k; try { fn(); } finally { ctx = prev; } }
+let scale = 1, dpr = 1;
+function fit() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const s = Math.min(innerWidth / W, innerHeight / H) * 0.98;
+  scale = s;
+  cv.style.width = W * s + "px"; cv.style.height = H * s + "px";
+  cv.width = Math.round(W * s * dpr); cv.height = Math.round(H * s * dpr);
+}
+addEventListener("resize", fit);
+
+const C = { floor1: "#cfc6b4", floor2: "#c4baa6", wallN: "#e7dfcf", wallW: "#d8cfbd", trim: "#1f8a8a", ink: "#24202e" };
+function poly(pts, fill, stroke = C.ink, lw = 2) {
+  ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.lineJoin = "round"; ctx.stroke(); }
+}
+function circ(x, y, r, fill, stroke = C.ink, lw = 2) {
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+}
+function ell(x, y, rx, ry, fill, stroke = C.ink, lw = 2) {
+  ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+}
+function rrect(x, y, w, h, r, fill, stroke = C.ink, lw = 2) {
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+}
+function txt(s, x, y, size = 16, col = C.ink, align = "center", weight = 700) {
+  ctx.font = `${weight} ${size}px "Chakra Petch", system-ui, sans-serif`; ctx.fillStyle = col; ctx.textAlign = align; ctx.textBaseline = "middle"; ctx.fillText(s, x, y);
+}
+// a quad on a back wall between grid points, from height h0 to h1
+function wallQuad(wall, c0, c1, h0, h1, fill, stroke = C.ink) {
+  const a = wall === "n" ? iso(c0, 0) : iso(0, c0), b = wall === "n" ? iso(c1, 0) : iso(0, c1);
+  poly([[a.x, a.y - h0], [b.x, b.y - h0], [b.x, b.y - h1], [a.x, a.y - h1]], fill, stroke);
+}
+
+function drawRoom() {
+  const career = G.cfg.career;
+  // walls
+  const o = iso(0, 0), n1 = iso(GW, 0), w1 = iso(0, GH);
+  poly([[o.x, o.y], [n1.x, n1.y], [n1.x, n1.y - WALL], [o.x, o.y - WALL]], career === "eng" ? "#d9dee6" : "#e7dfcf");
+  poly([[o.x, o.y], [w1.x, w1.y], [w1.x, w1.y - WALL], [o.x, o.y - WALL]], career === "eng" ? "#c5ccd8" : "#d8cfbd");
+  // wall trim stripe and windows
+  wallQuad("n", 0, GW, WALL - 14, WALL - 8, C.trim, null);
+  wallQuad("w", 0, GH, WALL - 14, WALL - 8, C.trim, null);
+  if (career === "bar") {    // the big observation windows, with stars
+    for (const [a, b] of [[8.6, 9.8]]) wallQuad("n", a, b, 26, 96, "#0e1830");
+    for (const [a, b] of [[4.4, 7.8]]) {
+      wallQuad("w", a, b, 22, 98, "#0e1830");
+      const p0 = iso(0, a), p1 = iso(0, b);
+      for (let i = 0; i < 26; i++) { const f = (i * 0.37) % 1, h = 30 + ((i * 53) % 64); circ(p0.x + (p1.x - p0.x) * f, p0.y + (p1.y - p0.y) * f - h, 1.2, "#fff", null); }
+      const pl = { x: p0.x + (p1.x - p0.x) * 0.7, y: p0.y + (p1.y - p0.y) * 0.7 - 66 };
+      circ(pl.x, pl.y, 14, "#d9822b", null); ell(pl.x, pl.y, 22, 5, null, "#ffd08a", 2);
+    }
+  } else {
+    for (const a of [8.2]) wallQuad("n", a, a + 1.4, 30, 90, "#2b3344");
+    for (let i = 0; i < 5; i++) wallQuad("n", 8.35 + i * 0.25, 8.45 + i * 0.25, 40, 82, i % 2 ? "#7fe0d6" : "#ffd23f", null);
+  }
+  // floor
+  for (let x = 0; x < GW; x++) for (let y = 0; y < GH; y++) {
+    const a = iso(x, y), b = iso(x + 1, y), c = iso(x + 1, y + 1), d = iso(x, y + 1);
+    poly([[a.x, a.y], [b.x, b.y], [c.x, c.y], [d.x, d.y]], (x + y) % 2 ? C.floor1 : C.floor2, "#b3a993", 1);
+  }
+  if (career === "bar") {    // carpet and the door
+    const a = iso(2, 2.6), b = iso(8.2, 2.6), c = iso(8.2, 7.8), d = iso(2, 7.8);
+    poly([[a.x, a.y], [b.x, b.y], [c.x, c.y], [d.x, d.y]], "#7a4f6e88", null);
+  }
+  const dA = iso(GW, 4.3), dB = iso(GW, 5.5);
+  poly([[dA.x, dA.y], [dB.x, dB.y], [dB.x + 8, dB.y - 4], [dA.x + 8, dA.y - 4]], "#1f8a8a");
+}
+
+// ---------------------------------------------------------------- icons
+function icon(kind, x, y, s = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  switch (kind) {
+    case "spike": poly([[-4, -12], [6, -12], [1, -2], [8, -2], [-6, 13], [-2, 1], [-8, 1]], "#ffd23f"); break;
+    case "call": rrect(-11, -9, 22, 15, 5, "#7fe0d6"); poly([[-4, 6], [-8, 12], [2, 6]], "#7fe0d6");
+      for (let i = 0; i < 3; i++) circ(-5 + i * 5, -1.5, 1.7, C.ink, null); break;
+    case "leak": ctx.beginPath(); ctx.moveTo(0, -12); ctx.quadraticCurveTo(10, 2, 0, 10); ctx.quadraticCurveTo(-10, 2, 0, -12);
+      ctx.fillStyle = "#5bb6e8"; ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.stroke(); break;
+    case "coolant": ctx.strokeStyle = "#2f8fd0"; ctx.lineWidth = 3;
+      for (let i = 0; i < 3; i++) { ctx.beginPath(); const a = i * Math.PI / 3; ctx.moveTo(Math.cos(a) * -11, Math.sin(a) * -11); ctx.lineTo(Math.cos(a) * 11, Math.sin(a) * 11); ctx.stroke(); }
+      circ(0, 0, 3, "#bfe8ff"); break;
+    case "patch": rrect(-11, -9, 22, 18, 3, "#e8d9b0"); ctx.strokeStyle = "#c0392b"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(5, 0); ctx.moveTo(0, -5); ctx.lineTo(0, 5); ctx.stroke(); break;
+    case "canister": rrect(-7, -12, 14, 24, 5, "#7fd6ff"); rrect(-4, -15, 8, 4, 1, "#56606e"); break;
+    case "ale": rrect(-8, -8, 14, 18, 3, "#e8a33c"); rrect(-9, -12, 16, 6, 3, "#fff7e0"); ctx.strokeStyle = C.ink; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(7, 1, 4, -Math.PI / 2, Math.PI / 2); ctx.stroke(); break;
+    case "wine": ctx.beginPath(); ctx.moveTo(-8, -12); ctx.lineTo(8, -12); ctx.quadraticCurveTo(8, 2, 0, 2); ctx.quadraticCurveTo(-8, 2, -8, -12);
+      ctx.fillStyle = "#8a2c5a"; ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(0, 11); ctx.moveTo(-6, 11); ctx.lineTo(6, 11); ctx.stroke(); break;
+    case "cocktail": poly([[-11, -11], [11, -11], [0, 2]], "#ff8ac2"); ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(0, 11); ctx.moveTo(-6, 11); ctx.lineTo(6, 11); ctx.stroke();
+      circ(4, -7, 3, "#8bbf4a"); break;
+    case "rock": rrect(-9, -9, 18, 19, 4, "#8d8a86"); circ(-3, -3, 2.5, "#c9a24a"); circ(3, 3, 2, "#6fb0b8"); circ(-2, 5, 2, "#a0628a"); break;
+    case "stamp": rrect(-4, -12, 8, 10, 2, "#6b4a2a"); rrect(-10, -3, 20, 8, 2, "#c0392b"); txt("OK", 0, 10, 9, "#c0392b"); break;
+    case "glass": ctx.beginPath(); ctx.moveTo(-7, -10); ctx.lineTo(7, -10); ctx.lineTo(5, 10); ctx.lineTo(-5, 10); ctx.closePath();
+      ctx.fillStyle = "#e6eef2"; ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.stroke(); circ(1, 4, 2, "#c4b8a0", null); break;
+  }
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------- stations
+function drawStation(s) {
+  const p = iso(...s.a), task = G.tasks.find(t => t.st === s.id), active = !!task;
+  const blink = Math.sin(G.t * 10) > 0;
+  switch (s.art) {
+    case "junction":
+      if (s.wall === "n") wallQuad("n", s.a[0] - 0.45, s.a[0] + 0.45, 30, 84, "#56606e"); else wallQuad("w", s.a[1] - 0.45, s.a[1] + 0.45, 30, 84, "#56606e");
+      circ(p.x, p.y - 64, 7, active ? (blink ? "#ffd23f" : "#ff8a3d") : "#7fe0d6");
+      for (let i = 0; i < 3; i++) rrect(p.x - 12 + i * 9, p.y - 48, 6, 12, 2, "#2b3344", null);
+      if (active && blink) for (let i = 0; i < 3; i++) poly([[p.x - 14 + i * 12, p.y - 86], [p.x - 8 + i * 12, p.y - 96], [p.x - 6 + i * 12, p.y - 88]], "#ffd23f", null);
+      break;
+    case "comm":
+      wallQuad("n", s.a[0] - 0.55, s.a[0] + 0.55, 34, 92, "#2b3344");
+      wallQuad("n", s.a[0] - 0.42, s.a[0] + 0.42, 46, 84, active && blink ? "#7fe0d6" : "#1f8a8a", null);
+      if (active) txt("((o))", p.x, p.y - 100, 14, "#1f8a8a");
+      break;
+    case "conduit":
+      wallQuad("w", s.a[1] - 0.9, s.a[1] + 0.9, 46, 56, "#9aa3ad");
+      wallQuad("w", s.a[1] - 0.9, s.a[1] + 0.9, 62, 72, "#9aa3ad");
+      if (active) for (let i = 0; i < 3; i++) { const yy = p.y - 46 + ((G.t * 60 + i * 15) % 44); ell(p.x + 4, yy, 3, 5, "#5bb6e8"); }
+      break;
+    case "core": {
+      const hot = active ? 0.5 + 0.5 * Math.sin(G.t * 8) : 0;
+      ell(p.x, p.y, 40, 20, "#56606e");
+      rrect(p.x - 26, p.y - 150, 52, 150, 22, "#2b3344");
+      const grd = ctx.createLinearGradient(0, p.y - 140, 0, p.y - 10);
+      grd.addColorStop(0, hot ? `rgba(255,${120 - 60 * hot},60,1)` : "#bff4ff"); grd.addColorStop(1, hot ? "#ff8a3d" : "#2f8fd0");
+      rrect(p.x - 15, p.y - 140, 30, 128, 14, grd, null);
+      for (let i = 0; i < 4; i++) ell(p.x, p.y - 30 - i * 30, 28, 8, null, "#9aa3ad", 4);
+      ell(p.x, p.y - 150, 28, 10, "#56606e");
+      break; }
+    case "locker":
+      rrect(p.x - 26, p.y - 84, 52, 86, 6, "#7b8796");
+      rrect(p.x - 20, p.y - 76, 40, 24, 4, "#e8d9b0"); icon("patch", p.x, p.y - 64, 0.7);
+      txt("PATCH", p.x, p.y - 34, 11, "#fff"); break;
+    case "rack":
+      rrect(p.x - 28, p.y - 80, 56, 82, 6, "#7b8796");
+      for (let i = 0; i < 3; i++) icon("canister", p.x - 15 + i * 15, p.y - 46, 0.85);
+      txt("COOLANT", p.x, p.y - 70, 10, "#fff"); break;
+    case "tap": case "bottles": case "mixer": case "grinder": {
+      // the bar back: counter on the north wall
+      wallQuad("n", s.a[0] - 0.8, s.a[0] + 0.8, 0, 36, "#7a4f3a");
+      wallQuad("n", s.a[0] - 0.8, s.a[0] + 0.8, 36, 40, "#c9a24a");
+      const ic = { tap: "ale", bottles: "wine", mixer: "cocktail", grinder: "rock" }[s.art];
+      if (s.art === "bottles") { for (let i = 0; i < 4; i++) rrect(p.x - 20 + i * 11, p.y - 78, 7, 26, 3, ["#8a2c5a", "#3fae6b", "#8a2c5a", "#c9a24a"][i]); }
+      else if (s.art === "tap") { rrect(p.x - 6, p.y - 84, 12, 40, 4, "#c9a24a"); rrect(p.x - 14, p.y - 52, 28, 6, 2, "#9aa3ad"); }
+      else if (s.art === "mixer") { rrect(p.x - 14, p.y - 80, 28, 36, 8, "#ff8ac2"); circ(p.x, p.y - 62, 6, "#fff"); }
+      else { rrect(p.x - 16, p.y - 80, 32, 36, 4, "#8d8a86"); poly([[p.x - 10, p.y - 80], [p.x, p.y - 92], [p.x + 10, p.y - 80]], "#7fd4d0"); }
+      icon(ic, p.x + 26, p.y - 104, 0.8);
+      break; }
+    case "sink":
+      wallQuad("w", s.a[1] - 0.7, s.a[1] + 0.7, 0, 34, "#9aa3ad");
+      ell(p.x, p.y - 36, 18, 6, "#bfe8f5");
+      rrect(p.x - 3, p.y - 64, 6, 24, 3, "#c4ccd6"); txt("SINK", p.x, p.y - 80, 11, "#56606e");
+      break;
+    case "table": {
+      const tb = G.tables[s.id];
+      ell(p.x, p.y, 30, 14, "#00000022", null);
+      rrect(p.x - 4, p.y - 30, 8, 30, 3, "#5a4636");
+      ell(p.x, p.y - 30, 34, 16, "#a8774f");
+      if (tb.dirty) icon("glass", p.x + 6, p.y - 40, 0.8);
+      break; }
+  }
+}
+
+// ---------------------------------------------------------------- figures
+const LOOK = {
+  human: { skin: "#d9a074" }, elf: { skin: "#f1e4cf" }, thrumm: { skin: "#8d8a86" }, kett: {}, varn: { skin: "#8b7b55" },
+  vessari: { skin: "#e9e0f5" }, oolani: { skin: "#5fb3a6" },
+};
+function figure(race, x, y, tunic, stripe, opts = {}) {
+  const s = opts.s || 1, face = opts.face || 1, bob = opts.bob || 0, sit = opts.sit;
+  ctx.save(); ctx.translate(x, y + (opts.lift || 0)); ctx.scale(s * face, s);
+  ell(0, 0, 14, 5, "#00000033", null);
+  if (race === "kett") {
+    ctx.translate(0, -Math.abs(Math.sin(bob)) * 3);
+    ctx.strokeStyle = "#f08a2c"; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(-4, -10); ctx.lineTo(-5, 0); ctx.moveTo(4, -10); ctx.lineTo(5, 0); ctx.stroke();
+    ell(0, -20, 12, 14, "#2fb6a8"); ell(0, -18, 7, 9, "#ffe08a", C.ink, 1.5);
+    ctx.strokeStyle = tunic; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-9, -28); ctx.lineTo(8, -12); ctx.stroke();
+    for (const [dx, c] of [[-4, "#e84a5f"], [0, "#ffd23f"], [4, "#2fb6a8"]]) ell(dx, -48, 2.2, 6, c, C.ink, 1);
+    circ(0, -38, 9, "#ff8a3d"); poly([[6, -40], [16, -37], [6, -34]], "#ffd23f", C.ink, 1.5); circ(3, -40, 2.4, "#fff", C.ink, 1);
+    ctx.restore(); return;
+  }
+  const L = LOOK[race], wide = race === "varn" ? 1.35 : race === "thrumm" ? 1.25 : 1;
+  const tall = race === "thrumm" ? 0.85 : race === "elf" || race === "vessari" ? 1.1 : 1;
+  ctx.scale(1, tall);
+  const step = Math.sin(bob) * 3;
+  if (race === "elf") { ctx.beginPath(); ctx.moveTo(-9, -40); ctx.quadraticCurveTo(-16, -14, -10, 0); ctx.lineTo(16, 0); ctx.quadraticCurveTo(22, -20, 9, -40); ctx.closePath(); ctx.fillStyle = "#4b3a7a"; ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.stroke(); }
+  if (!sit) { rrect(-7 * wide, -18, 6 * wide, 18 + step, 2, "#383349", C.ink, 1.5); rrect(1 * wide, -18, 6 * wide, 18 - step, 2, "#383349", C.ink, 1.5); }
+  rrect(-10 * wide, -40, 20 * wide, 24, 5, tunic, C.ink, 1.5);
+  rrect(-10 * wide, -38, 20 * wide, 3, 1, stripe, null);
+  if (race === "varn") { ell(-11 * wide, -38, 8, 5, "#9c6b3a", C.ink, 1.5); ell(11 * wide, -38, 8, 5, "#9c6b3a", C.ink, 1.5); }
+  // head
+  const hy = -50;
+  if (race === "elf") { ctx.fillStyle = "#b6a8de"; ctx.beginPath(); ctx.ellipse(0, hy + 6, 10, 15, 0, 0, Math.PI * 2); ctx.fill(); poly([[-6, hy - 2], [-17, hy - 14], [-7, hy + 4]], L.skin, C.ink, 1.2); poly([[6, hy - 2], [17, hy - 14], [7, hy + 4]], L.skin, C.ink, 1.2); }
+  if (race === "oolani") { for (const sx of [-1, 1]) { ctx.beginPath(); ctx.moveTo(sx * 6, hy - 4); ctx.quadraticCurveTo(sx * 20, hy - 12, sx * 18, hy + 4); ctx.closePath(); ctx.fillStyle = "#3d8f9e"; ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.2; ctx.stroke(); } }
+  if (race === "thrumm") rrect(-9, hy - 10, 18, 19, 4, L.skin, C.ink, 1.5);
+  else circ(0, hy, race === "varn" ? 9.5 : 8.5, L.skin, C.ink, 1.5);
+  if (race === "human") { ctx.beginPath(); ctx.arc(0, hy - 1, 8.8, Math.PI, 0); ctx.fillStyle = "#4a2e22"; ctx.fill(); }
+  if (race === "elf") { ctx.beginPath(); ctx.arc(0, hy - 1, 8.6, Math.PI, 0); ctx.fillStyle = "#dcd3f2"; ctx.fill(); ctx.strokeStyle = "#e0b84c"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-8, hy - 3); ctx.lineTo(8, hy - 3); ctx.stroke(); }
+  if (race === "varn") { for (const sx of [-1, 1]) { ctx.beginPath(); ctx.arc(sx * 10, hy - 6, 5, 0, Math.PI * 2); ctx.strokeStyle = "#e8dcc0"; ctx.lineWidth = 3; ctx.stroke(); } }
+  if (race === "thrumm") for (const dx of [-5, 0, 5]) poly([[dx - 2, hy - 10], [dx, hy - 15], [dx + 2, hy - 10]], "#7fd4d0", C.ink, 1);
+  if (race === "vessari") { poly([[-10, hy - 2], [-7, hy - 11], [4, hy - 12], [10, hy - 6], [10, hy + 2], [6, hy - 5], [-6, hy - 4], [-6, hy + 8]], "#ffd23f", C.ink, 1.2); poly([[2, hy - 12], [4, hy - 17], [7, hy - 11]], "#fff09a", C.ink, 1); }
+  // eyes
+  circ(3, hy + (race === "thrumm" ? 0 : 1), 1.4, race === "varn" ? "#ffd23f" : C.ink, null);
+  if (opts.bowtie) { poly([[0, -41], [-5, -44], [-5, -38]], "#c0392b", C.ink, 1); poly([[0, -41], [5, -44], [5, -38]], "#c0392b", C.ink, 1); }
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------- bubbles and HUD
+function bubblePos(t) {
+  const s = G.st[t.st], p = iso(...s.a);
+  return { x: p.x + (s.kind === "table" ? 0 : 0), y: p.y - (s.wall ? 120 : s.art === "core" ? 176 : 96) };
+}
+function drawBubble(t) {
+  const { x, y } = bubblePos(t), f = Math.max(0, t.pat / t.patMax);
+  const col = f > 0.5 ? "#3fae6b" : f > 0.25 ? "#e0a41c" : "#d94a3a";
+  const wob = f < 0.25 ? Math.sin(G.t * 30) * 1.5 : 0;
+  circ(x + wob, y, 21, "#fff");
+  ctx.beginPath(); ctx.arc(x + wob, y, 24, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); ctx.strokeStyle = col; ctx.lineWidth = 5; ctx.stroke();
+  icon(t.icon, x + wob, y, 0.9);
+  if (t.needs && t.label !== "Order") { circ(x + 20, y + 16, 11, "#fff8e8", C.ink, 1.5); icon(t.needs, x + 20, y + 16, 0.5); }
+}
+
+function drawHUD() {
+  const cfg = G.cfg, left = Math.max(0, cfg.dur - G.t);
+  rrect(10, 10, W - 20, 52, 12, "#efe6d6ee", "#c9bca3", 2);
+  txt(`${cfg.n}. ${cfg.title}`, 26, 36, 18, C.ink, "left");
+  rrect(330, 26, 200, 18, 9, "#d8ccb4", null);
+  rrect(330, 26, 200 * (left / cfg.dur), 18, 9, left < 15 ? "#d94a3a" : "#1f8a8a", null);
+  txt(`${Math.ceil(left)} s`, 430, 35, 13, "#fff");
+  txt(`${G.score}`, 600, 30, 22, C.ink); txt(`goal ${cfg.goal}`, 600, 50, 11, "#6b6480");
+  txt(`x${(1 + 0.25 * Math.min(G.combo, 8)).toFixed(2)}`, 690, 30, 20, G.combo ? "#1f8a8a" : "#9a93a8"); txt(`combo ${G.combo}`, 690, 50, 11, "#6b6480");
+  // hands
+  txt("hands", 772, 26, 11, "#6b6480");
+  for (let i = 0; i < carryMax(); i++) { rrect(752 + i * 30, 34, 26, 22, 6, "#f8f2e6", "#c9bca3", 1.5); if (G.p.hands[i]) icon(G.p.hands[i], 765 + i * 30, 45, 0.62); }
+  // pause
+  rrect(W - 64, 18, 40, 36, 10, "#1f8a8a", null); rrect(W - 52, 27, 5, 18, 2, "#fff", null); rrect(W - 41, 27, 5, 18, 2, "#fff", null);
+  if (G.alert) {
+    const red = G.alert.kind === "red", fl = Math.sin(G.t * 8) > 0;
+    rrect(W / 2 - 120, 70, 240, 34, 10, red ? (fl ? "#d94a3a" : "#a8332a") : (fl ? "#ffd23f" : "#e0a41c"), null);
+    txt(red ? (cfg.career === "bar" ? "RED ALERT: TURBULENCE" : "RED ALERT") : "YELLOW ALERT", W / 2, 87, 17, red ? "#fff" : C.ink);
+  }
+  if (cfg.n === 1 && G.t < 9) {
+    rrect(W / 2 - 230, H - 62, 460, 44, 12, "#24202eee", null);
+    txt(cfg.career === "eng" ? "Tap a sparking junction to walk over and fix it." : "Tap the ale tap, then the customer's table. Clear glasses to the sink.", W / 2, H - 40, 15, "#fff");
+  }
+}
+
+function render() {
+  ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+  ctx.fillStyle = "#121a2e"; ctx.fillRect(0, 0, W, H);
+  if (!G) return;
+  ctx.save();
+  if (G.shake) ctx.translate((Math.random() - 0.5) * 8 * G.shake, (Math.random() - 0.5) * 8 * G.shake);
+  if (G.alert?.kind === "red" && G.cfg.career === "bar") ctx.translate(Math.sin(G.t * 23) * 2, Math.cos(G.t * 19) * 1.5);
+  drawRoom();
+  // depth-sorted things
+  const things = [];
+  for (const s of G.stations) things.push({ d: s.wall ? -10 + (s.a[0] + s.a[1]) * 0.01 : s.a[0] + s.a[1], f: () => drawStation(s) });
+  for (const c of G.custs) things.push({ d: c.x + c.y + 0.1, f: () => {
+    const p = iso(c.x, c.y), sit = ["decide", "wait", "drink"].includes(c.state);
+    figure(c.race, p.x, p.y, c.mood < 0 ? "#8a5a5a" : "#6b7a8a", c.mood > 0 ? "#ffd23f" : "#c4ccd6", { bob: c.t * 9, face: c.state === "leave" || c.state === "walk" ? (c.x < (c.table ? G.st[c.table].seat[0] : 9.6) ? 1 : -1) : 1 });
+    if (c.state === "drink" && !c.needStamp) icon(c.drink, p.x + 14, p.y - 40, 0.55);
+  } });
+  const P = G.p;
+  things.push({ d: P.x + P.y + 0.05, f: () => {
+    const p = iso(P.x, P.y), eng = G.cfg.career === "eng";
+    figure(save.race, p.x, p.y, eng ? "#d9822b" : "#2b2b33", eng ? "#ffd08a" : "#f4f4f0", { bob: P.path.length ? P.bob : 0, face: P.face, bowtie: !eng });
+    P.hands.forEach((h, i) => icon(h, p.x - 14 + i * 14, p.y - 76, 0.5));
+    if (P.work) { rrect(p.x - 22, p.y - 92, 44, 8, 4, "#24202e", null); rrect(p.x - 21, p.y - 91, 42 * Math.min(1, P.work.t / P.work.time), 6, 3, "#7fe0d6", null); }
+  } });
+  things.sort((a, b) => a.d - b.d).forEach(t => t.f());
+  // queue markers
+  G.p.queue.forEach((id, i) => { const p = iso(...G.st[id].use); circ(p.x, p.y, 11, "#1f8a8a", "#fff", 2); txt(String(i + 1), p.x, p.y + 1, 12, "#fff"); });
+  for (const t of G.tasks) drawBubble(t);
+  for (const s of G.sparks) circ(s.x, s.y, 2.5 * (1 - s.t / 0.7), s.c, null);
+  for (const tt of G.toasts) { ctx.globalAlpha = Math.max(0, 1 - tt.t / 1.3); txt(tt.txt, tt.x, tt.y - tt.t * 40, 16, tt.col); ctx.globalAlpha = 1; }
+  if (G.alert?.kind === "red") { ctx.fillStyle = `rgba(217,74,58,${0.1 + 0.06 * Math.sin(G.t * 6)})`; ctx.fillRect(0, 0, W, H); }
+  else if (G.alert) { ctx.fillStyle = "rgba(255,210,63,0.07)"; ctx.fillRect(0, 0, W, H); }
+  ctx.restore();
+  drawHUD();
+}
+
+// ---------------------------------------------------------------- input
+cv.addEventListener("pointerdown", e => {
+  if (mode !== "play") return;
+  const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / scale, y = (e.clientY - r.top) / scale;
+  if (x > W - 70 && y < 60) return pause();
+  // bubbles first
+  let best = null, bd = 34;
+  for (const t of G.tasks) { const b = bubblePos(t), d = Math.hypot(b.x - x, b.y - y); if (d < bd) { bd = d; best = t.st; } }
+  if (!best) {
+    bd = 62;
+    for (const s of G.stations) {
+      const p = iso(...s.a), cy = p.y - (s.wall ? 60 : s.art === "core" ? 70 : 30), d = Math.hypot(p.x - x, cy - y);
+      if (d < bd) { bd = d; best = s.id; }
+    }
+  }
+  if (best) enqueue(best);
+});
+addEventListener("keydown", e => { if ((e.key === "Escape" || e.key === "p") && mode === "play") pause(); });
+
+// ================================================================ screens
+const $ = id => document.getElementById(id);
+function show(id) { for (const o of document.querySelectorAll(".ov")) o.classList.toggle("on", o.id === id); }
+function pause() { mode = "pause"; show("ovPause"); }
+$("bResume").onclick = () => { mode = "play"; show(null); };
+$("bQuit").onclick = () => { G = null; mode = "menu"; hub(); };
+
+let pick = { race: "human", career: "eng" };
+function buildCreate() {
+  if (save) pick = { race: save.race, career: save.career };
+  const pr = $("pRace"), pc = $("pCareer"); pr.innerHTML = ""; pc.innerHTML = "";
+  for (const [id, r] of Object.entries(RACES)) {
+    const b = document.createElement("button"); b.className = "opt"; b.setAttribute("aria-pressed", pick.race === id);
+    const pt = drawPortrait(id, pick.career); b.append(pt);
+    const d = document.createElement("div"); d.innerHTML = `<b></b><small></small>`; d.querySelector("b").textContent = r.name; d.querySelector("small").textContent = r.perk; b.append(d);
+    b.onclick = () => { pick.race = id; buildCreate(); }; pr.append(b);
+  }
+  for (const [id, c] of Object.entries(CAREERS)) {
+    const b = document.createElement("button"); b.className = "opt"; b.setAttribute("aria-pressed", pick.career === id);
+    b.append(drawPortrait(pick.race, id));
+    const d = document.createElement("div"); d.innerHTML = `<b></b><small></small>`; d.querySelector("b").textContent = c.name; d.querySelector("small").textContent = c.perk; b.append(d);
+    b.onclick = () => { pick.career = id; buildCreate(); }; pc.append(b);
+  }
+}
+function drawPortrait(race, career) {
+  const c = document.createElement("canvas"); c.width = 144; c.height = 160; c.style.width = "72px"; c.style.height = "80px";
+  withCtx(c.getContext("2d"), () => { ctx.setTransform(2, 0, 0, 2, 0, 0); figure(race, 36, 77, career === "bar" ? "#2b2b33" : "#d9822b", career === "bar" ? "#f4f4f0" : "#ffd08a", { s: 0.98, bowtie: career === "bar" }); });
+  return c;
+}
+
+function hub() {
+  show("ovHub");
+  const c = save.career, st = starsOf(c), nr = nextRank(c);
+  $("hubTitle").textContent = `${rankOf(c)} · ${RACES[save.race].name} ${CAREERS[c].short}`;
+  $("hubSub").textContent = c === "eng" ? "Engineering, deck 9 of the Wayfarer." : "The observation lounge, deck 2 of the Wayfarer.";
+  $("hubRank").innerHTML = `<div class="goal"><span class="stars">★</span><span></span></div>`;
+  $("hubRank").querySelector("span:last-child").textContent = `${st} of 30 stars` + (nr ? ` · ${nr[0] - st} more for ${nr[1]}` : " · top rank in this prototype") + (c === "bar" ? ` · ${save.credits} credits` : (st >= 12 ? " · tool belt: carry 3" : ""));
+  const box = $("hubShifts"); box.innerHTML = "";
+  const unlocked = save[c].findIndex(s => s === 0);
+  SHIFTS[c].forEach(([title], i) => {
+    const b = document.createElement("button"); b.className = "shift";
+    const open = i === 0 || save[c][i - 1] > 0;
+    b.disabled = !open;
+    b.innerHTML = `<b></b><span class="stars"></span>`;
+    b.querySelector("b").textContent = `${i + 1}. ${open ? title : "Locked"}`;
+    b.querySelector(".stars").innerHTML = "★".repeat(save[c][i]) + "<i>" + "★".repeat(3 - save[c][i]) + "</i>";
+    b.onclick = () => brief(i + 1); box.append(b);
+  });
+  const up = $("hubUpg"); up.innerHTML = "";
+  if (c === "bar") {
+    up.innerHTML = "<h3 style='margin-top:16px'>Lounge upgrades</h3>";
+    for (const u of UPGRADES) {
+      const row = document.createElement("div"); row.className = "upg";
+      row.innerHTML = `<div><b></b><br><small></small></div><button></button>`;
+      row.querySelector("b").textContent = u.name; row.querySelector("small").textContent = u.text;
+      const bt = row.querySelector("button");
+      if (save.upg[u.id]) { bt.textContent = "Owned"; bt.disabled = true; }
+      else { bt.textContent = `Buy ${u.cost}`; bt.disabled = save.credits < u.cost; bt.onclick = () => { save.credits -= u.cost; save.upg[u.id] = true; writeSave(); sfx.done(); hub(); }; }
+      up.append(row);
+    }
+  }
+}
+
+let briefN = 1;
+function brief(n) {
+  briefN = n; const cfg = shiftCfg(save.career, n);
+  $("brNum").textContent = `Shift ${n} of 10`;
+  $("brTitle").textContent = cfg.title; $("brText").textContent = cfg.brief;
+  $("brGoals").innerHTML = goalsHTML(cfg);
+  show("ovBrief");
+}
+function goals(cfg, r) {
+  return [
+    [`Score ${cfg.goal}`, r && r.score >= cfg.goal],
+    [`Satisfaction ${Math.round(cfg.sat * 100)}% (done vs missed)`, r && r.sat >= cfg.sat],
+    [`Combo of ${cfg.comboGoal}`, r && r.best >= cfg.comboGoal],
+  ];
+}
+function goalsHTML(cfg, r) {
+  return goals(cfg, r).map(([g, ok]) => `<div class="goal ${ok ? "ok" : ""}"><span class="stars">${ok ? "★" : "<i>★</i>"}</span>${g}</div>`).join("");
+}
+$("bGo").onclick = () => startShift(save.career, briefN);
+$("bBriefBack").onclick = hub;
+
+function endShift() {
+  mode = "menu";
+  const cfg = G.cfg, tot = G.done + G.missed, r = { score: G.score, sat: tot ? G.done / tot : 1, best: G.bestCombo };
+  const stars = goals(cfg, r).filter(g => g[1]).length, c = cfg.career, before = rankOf(c);
+  save[c][cfg.n - 1] = Math.max(save[c][cfg.n - 1], stars);
+  if (c === "bar") save.credits += G.credits;
+  writeSave();
+  const after = rankOf(c);
+  $("reTitle").textContent = stars ? `Shift ${cfg.n} complete` : `Shift ${cfg.n}: rough one`;
+  $("reStars").innerHTML = "★".repeat(stars) + `<span style="color:#cfc4ae">${"★".repeat(3 - stars)}</span>`;
+  $("reGoals").innerHTML = goalsHTML(cfg, r) + `<p class="sub">Score ${r.score} · done ${G.done} · missed ${G.missed} · best combo ${r.best}${c === "bar" ? ` · tips ${G.credits} credits` : ""}</p>`;
+  $("reMsg").textContent = after !== before ? `Promoted: you are now ${after}!` + (c === "eng" ? " Tool belt: you can carry three things." : " The lounge regulars nod at you now.") : stars ? "" : "No stars this time. Even the Chief had bad shifts. Probably.";
+  $("bNext").disabled = !(stars > 0 && cfg.n < 10);
+  for (let i = 0; i < stars; i++) setTimeout(sfx.star, 200 + i * 220);
+  G = null;
+  show("ovResult");
+}
+$("bNext").onclick = () => brief(briefN + 1);
+$("bRetry").onclick = () => brief(briefN);
+$("bHub").onclick = hub;
+
+$("bNew").onclick = () => { show("ovCreate"); buildCreate(); };
+$("bCont").onclick = () => hub();
+$("bCreateBack").onclick = () => show("ovTitle");
+$("bLife").onclick = () => { show("ovCreate"); buildCreate(); };
+$("bCreate").onclick = () => {
+  if (!save) save = blankSave();
+  save.race = pick.race; save.career = pick.career; writeSave(); hub();
+};
+
+// ================================================================ loop
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  update(dt); render();
+  requestAnimationFrame(frame);
+}
+
+function start(data) {
+  loadSave(data);
+  $("bCont").disabled = !save;
+  fit(); requestAnimationFrame(frame);
+}
+window.claude?.hot?.snapshot?.(() => ({ save }));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+window.__deck = { step: dt => update(dt), get G() { return G; }, get save() { return save; }, enqueue: id => enqueue(id), startShift: (c, n) => startShift(c, n), setSave: s => { save = s; } };
+}
+</script>
+</body>
+</html>
