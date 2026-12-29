@@ -232,6 +232,7 @@ const REP_TIME = { ale: 1.4, wine: 1.6, cocktail: 2.2, rock: 2.6, glass: 1.2 };
 // working replicators per bar shift; in a shift before an increase, Chief Teel repairs the next one
 const REPS = [1, 2, 2, 3, 3, 3, 4, 4, 4, 4];
 // patrons wait in line by the door when every table is taken; their patience runs at half speed
+const BAR_PATIENCE = 1.15;          // seated customers wait 15% longer (bar eased)
 const DRINK_TIME = 3.5;            // seconds a seated customer spends on their drink
 const LINE_MAX = 4, LINE_RATE = 0.5, STORM_LIMIT = 2;
 const LINE_SPOTS = [[9.4, 5.9], [9.4, 7.0], [8.3, 7.6], [7.2, 7.6]];
@@ -272,11 +273,11 @@ const UPGRADES = [
 function shiftCfg(career, n) {     // n = 1..10
   const [title, brief, kinds, alerts, first, tip, room] = SHIFTS[career][n - 1];
   const dur = 75 + 5 * n;
-  const goal = career === "eng" ? 450 + 110 * n : 500 + 120 * n;
+  const goal = career === "eng" ? 450 + 110 * n : Math.round((500 + 120 * n) * 0.9 / 10) * 10;   // bar goals eased 10%
   const lounge = room === "lounge";
   return { career, n, title, brief, kinds, alerts, first, tip, room: room || (career === "eng" ? "eng" : "bar"), repair: lounge ? "r4" : null, dur,
            goal: lounge ? goal + 1500 : goal, comboGoal: 4 + Math.floor(n / 2), sat: 0.85,
-           interval: (career === "eng" ? Math.max(1.7, 5.4 - 0.37 * n) : Math.max(4.0, 7.6 - 0.36 * n)) * (lounge ? 1.4 : 1) };
+           interval: (career === "eng" ? Math.max(1.7, 5.4 - 0.37 * n) : Math.max(4.0, 7.6 - 0.36 * n) * 1.1) * (lounge ? 1.4 : 1) };
 }
 
 // ================================================================ save
@@ -475,14 +476,14 @@ function spawnCust(force) {
   if (!drinks.length) drinks = ["ale"];
   const c = { id: uid++, race, table: tid, x: 9.6, y: 4.9, state: queue ? "line" : "walk", drink: drinks[Math.floor(Math.random() * drinks.length)], t: 0, mood: 0 };
   G.custs.push(c);
-  if (queue) { c.pat = c.patMax = CUST[race].pat * (save.upg.stools ? 1.25 : 1) * G.patMul; G.line.push(c); }
+  if (queue) { c.pat = c.patMax = CUST[race].pat * BAR_PATIENCE * (save.upg.stools ? 1.25 : 1) * G.patMul; G.line.push(c); }
   else G.tables[tid].cust = c;
   if (force) G.introCust = c.id;
 }
 
 function addOrder(c) {
   const def = CUST[c.race];
-  const pat = def.pat * (save.upg.stools ? 1.25 : 1) * G.patMul * (G.introCust === c.id ? 1.5 : 1);
+  const pat = def.pat * BAR_PATIENCE * (save.upg.stools ? 1.25 : 1) * G.patMul * (G.introCust === c.id ? 1.5 : 1);
   G.tasks.push({ id: uid++, st: c.table, icon: "order", needs: null, work: 0.4, pat: pat * 0.8, patMax: pat * 0.8, pts: 15, cust: c.id, label: "Take order" });
   sfx.task();
 }
@@ -651,7 +652,7 @@ function completeTask(task) {
     const c = G.custs.find(c => c.id === task.cust);
     if (c) {
       p.hands.push("ord:" + c.drink);
-      const def = CUST[c.race], pat = def.pat * (save.upg.stools ? 1.25 : 1) * G.patMul * (G.introCust === c.id ? 1.5 : 1);
+      const def = CUST[c.race], pat = def.pat * BAR_PATIENCE * (save.upg.stools ? 1.25 : 1) * G.patMul * (G.introCust === c.id ? 1.5 : 1);
       G.tasks.push({ id: uid++, st: c.table, icon: c.drink, needs: c.drink, work: 0.5, pat, patMax: pat, pts: 50, cust: c.id, label: "Serve" });
     }
   }
