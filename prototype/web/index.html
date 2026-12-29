@@ -218,6 +218,9 @@ const ITEM_NAME = { patch: "patch kit", canister: "coolant", ale: "synth-ale", w
 const REP_TIME = { ale: 1.4, wine: 1.6, cocktail: 2.2, rock: 2.6, glass: 1.2 };
 // working replicators per bar shift; in a shift before an increase, Chief Teel repairs the next one
 const REPS = [1, 2, 2, 3, 3, 3, 4, 4, 4, 4];
+// patrons wait in line by the door when every table is taken; their patience runs at half speed
+const LINE_MAX = 4, LINE_RATE = 0.5, STORM_LIMIT = 2;
+const LINE_SPOTS = [[9.4, 5.9], [9.4, 7.0], [8.3, 7.6], [7.2, 7.6]];
 
 // [title, briefing, task kinds, alerts, first event, tip shown when it happens]
 const SHIFTS = {
@@ -255,11 +258,11 @@ const UPGRADES = [
 function shiftCfg(career, n) {     // n = 1..10
   const [title, brief, kinds, alerts, first, tip, room] = SHIFTS[career][n - 1];
   const dur = 75 + 5 * n;
-  const goal = career === "eng" ? 450 + 110 * n : 550 + 160 * n;
+  const goal = career === "eng" ? 450 + 110 * n : 500 + 120 * n;
   const lounge = room === "lounge";
   return { career, n, title, brief, kinds, alerts, first, tip, room: room || (career === "eng" ? "eng" : "bar"), repair: lounge ? "r4" : null, dur,
            goal: lounge ? goal + 1500 : goal, comboGoal: 4 + Math.floor(n / 2), sat: 0.85,
-           interval: (career === "eng" ? Math.max(1.7, 5.4 - 0.37 * n) : Math.max(2.2, 6.6 - 0.45 * n)) * (lounge ? 1.4 : 1) };
+           interval: (career === "eng" ? Math.max(1.7, 5.4 - 0.37 * n) : Math.max(4.0, 7.6 - 0.36 * n)) * (lounge ? 1.4 : 1) };
 }
 
 // ================================================================ save
@@ -391,7 +394,7 @@ function startShift(career, n) {
     ...mods(career), tip: null, firstDone: false, youT: 4.5, introCust: 0,
     led: { work: {}, combo: 0, tips: 0, skill: 0, perfect: 0, pen: {}, missed: {} },
     score: 0, combo: 0, bestCombo: 0, done: 0, missed: 0, credits: 0, alert: null, alertsDone: [], shake: 0,
-    tables: {},
+    tables: {}, line: [], storms: 0, over: null,
   };
   for (const s of stations) if (s.kind === "table") G.tables[s.id] = { cust: null, dirty: false };
   if (career === "bar") {
@@ -447,16 +450,19 @@ function addRepairStep() {
   G.tasks.push({ id: uid++, st: G.cfg.repair, icon: st.icon, needs: st.needs, work: st.work, pat: Infinity, patMax: Infinity, pts: st.pts, label: st.text, repair: true });
 }
 
+const freeTables = () => Object.entries(G.tables).filter(([, tb]) => !tb.cust && !tb.dirty).map(([id]) => id);
 function spawnCust(force) {
-  const free = Object.entries(G.tables).filter(([, tb]) => !tb.cust && !tb.dirty).map(([id]) => id);
-  if (!free.length) return;
-  const tid = free[Math.floor(Math.random() * free.length)];
+  const free = freeTables(), queue = G.line.length > 0 || !free.length;
+  if (queue && G.line.length >= LINE_MAX) return;
+  const tid = queue ? null : free[Math.floor(Math.random() * free.length)];
   const kinds = G.cfg.kinds, race = force || kinds[Math.floor(Math.random() * kinds.length)];
   const cocktailsOn = kinds.includes("varn");
   let drinks = CUST[race].drinks.filter(d => d !== "cocktail" || cocktailsOn || race === "varn");
   if (!drinks.length) drinks = ["ale"];
-  const c = { id: uid++, race, table: tid, x: 9.6, y: 4.9, state: "walk", drink: drinks[Math.floor(Math.random() * drinks.length)], t: 0, mood: 0 };
-  G.tables[tid].cust = c; G.custs.push(c);
+  const c = { id: uid++, race, table: tid, x: 9.6, y: 4.9, state: queue ? "line" : "walk", drink: drinks[Math.floor(Math.random() * drinks.length)], t: 0, mood: 0 };
+  G.custs.push(c);
+  if (queue) { c.pat = c.patMax = CUST[race].pat * (save.upg.stools ? 1.25 : 1) * G.patMul; G.line.push(c); }
+  else G.tables[tid].cust = c;
   if (force) G.introCust = c.id;
 }
 
@@ -666,8 +672,9 @@ function update(dt) {
   }
   if (G.alert && G.t >= G.alert.until) G.alert = null;
   // spawning
-  if (G.t < cfg.dur) {
-    G.spawnT -= dt * (G.alert ? 1 + ((G.alert.kind === "red" ? 2.1 : 1.7) - 1) * G.alertMul : 1);
+  if (G.t < cfg.dur && !G.over) {
+    const surge = cfg.career === "bar" ? (G.alert?.kind === "red" ? 1.6 : 1.35) : (G.alert?.kind === "red" ? 2.1 : 1.7);   // the bar's line absorbs extra patrons, so its surge is gentler
+    G.spawnT -= dt * (G.alert ? 1 + (surge - 1) * G.alertMul : 1);
     if (G.spawnT <= 0) {
       G.spawnT = cfg.interval * (0.7 + Math.random() * 0.6);
       if (cfg.first && !G.firstDone) {          // the shift's new thing comes first, with a tip
@@ -681,18 +688,37 @@ function update(dt) {
   // tasks
   const drain = G.alert?.kind === "red" && cfg.career === "bar" ? 1.4 : 1;
   for (const t of [...G.tasks]) { t.pat -= dt * drain; if (t.pat <= 0) missTask(t); }
+  // the waiting line: the first patron takes a free table; patience drains at half speed
+  while (G.line.length && freeTables().length) {
+    const c = G.line.shift(), free = freeTables(), tid = free[Math.floor(Math.random() * free.length)];
+    c.table = tid; c.state = "walk"; c.t = 0; G.tables[tid].cust = c;
+  }
+  for (const c of [...G.line]) {
+    c.pat -= dt * LINE_RATE * drain;
+    if (c.pat <= 0) {
+      G.line = G.line.filter(x => x !== c); c.state = "leave"; c.mood = -1; c.storm = true;
+      G.storms++; G.missed++; G.combo = 0; G.shake = 0.5; sfx.miss();
+      G.led.missed["Stormed off from the line"] = (G.led.missed["Stormed off from the line"] || 0) + 1;
+      toast("Stormed off!", c.x, c.y, "#d94a3a", 30);
+      if (G.storms >= STORM_LIMIT && !G.over) { G.over = "storm"; G.overAt = G.t + 1.5; G.tip = { text: `${STORM_LIMIT} patrons stormed off. The shift is over.`, until: G.t + 9, icon: null }; }
+    }
+  }
+  G.line.forEach((c, i) => { c.spot = LINE_SPOTS[i]; });
   // customers
   for (const c of G.custs) {
     c.t += dt;
     const tgt = c.table ? G.st[c.table].seat : [9.6, 4.9];
-    if (c.state === "walk" || c.state === "leave") {
+    if (c.state === "line") {
+      const [tx, ty] = c.spot || LINE_SPOTS[0], dx = tx - c.x, dy = ty - c.y, d = Math.hypot(dx, dy), sp = 2.4 * dt;
+      if (d > sp) { c.x += dx / d * sp; c.y += dy / d * sp; } else { c.x = tx; c.y = ty; }
+    } else if (c.state === "walk" || c.state === "leave") {
       const dx = tgt[0] - c.x, dy = tgt[1] - c.y, d = Math.hypot(dx, dy), sp = 2.4 * dt;
       if (d > sp) { c.x += dx / d * sp; c.y += dy / d * sp; }
       else { c.x = tgt[0]; c.y = tgt[1];
         if (c.state === "walk") { c.state = "decide"; c.t = 0; }
         else c.gone = true; }
     } else if (c.state === "decide" && c.t >= CUST[c.race].decide) { c.state = "wait"; addOrder(c); }
-    else if (c.state === "drink" && !c.needStamp && c.t >= 4.5) {
+    else if (c.state === "drink" && !c.needStamp && c.t >= 3.5) {
       c.state = "leave"; G.tables[c.table].dirty = true; G.tables[c.table].cust = null; c.table = null;
     }
   }
@@ -725,7 +751,7 @@ function update(dt) {
   G.sparks = G.sparks.filter(s => s.t < 0.7);
   for (const tt of G.toasts) tt.t += dt;
   G.toasts = G.toasts.filter(tt => tt.t < 1.3);
-  if (G.t >= cfg.dur + 0.4) endShift();
+  if (G.t >= cfg.dur + 0.4 || (G.over && G.t >= G.overAt)) endShift();
 }
 
 // ================================================================ drawing
@@ -1050,8 +1076,8 @@ function drawBubble(t) {
 function drawHUD() {
   const cfg = G.cfg, left = Math.max(0, cfg.dur - G.t);
   rrect(10, 10, W - 20, 52, 12, "#efe6d6ee", "#c9bca3", 2);
-  G.pips.forEach((f, i) => pipShape(30 + i * 15, 36, 6, f, cfg.career));
-  txt(`${cfg.n}. ${cfg.title}`, 34 + G.pips.length * 15, 36, 16, C.ink, "left");
+  G.pips.forEach((f, i) => pipShape(30 + i * 15, 32, 6, f, cfg.career));
+  txt(`${cfg.n}. ${cfg.title}`, 34 + G.pips.length * 15, 32, 16, C.ink, "left");
   rrect(330, 26, 200, 18, 9, "#d8ccb4", null);
   rrect(330, 26, 200 * (left / cfg.dur), 18, 9, left < 15 ? "#d94a3a" : "#1f8a8a", null);
   txt(`${Math.ceil(left)} s`, 430, 35, 13, "#fff");
@@ -1059,6 +1085,7 @@ function drawHUD() {
   txt(`x${(1 + 0.25 * Math.min(G.combo, G.comboCap)).toFixed(2)}`, 690, 30, 20, G.combo ? "#1f8a8a" : "#9a93a8"); txt(`combo ${G.combo}`, 690, 50, 11, "#6b6480");
   // hands
   txt("hands", 772, 26, 11, "#6b6480");
+  if (cfg.career === "bar" && cfg.room === "bar") txt(`line ${G.line.length}/${LINE_MAX}  ·  walk-outs ${G.storms}/${STORM_LIMIT}`, 34, 55, 10, G.storms ? "#d94a3a" : "#6b6480", "left");
   if (G.p.queue.length) txt(`plan ${G.p.queue.length}/${QUEUE_MAX}`, 430, 56, 10, "#1f8a8a");
   for (let i = 0; i < carryMax(); i++) { rrect(752 + i * 30, 34, 26, 22, 6, "#f8f2e6", "#c9bca3", 1.5); if (G.p.hands[i]) icon(G.p.hands[i], 765 + i * 30, 45, 0.62); }
   // pause
@@ -1102,6 +1129,13 @@ function render() {
     const p = iso(c.x, c.y), sit = ["decide", "wait", "drink"].includes(c.state);
     figure(c.race, p.x, p.y, c.mood < 0 ? "#8a5a5a" : "#6b7a8a", c.mood > 0 ? "#ffd23f" : "#c4ccd6", { bob: c.t * 9, face: c.state === "leave" || c.state === "walk" ? (c.x < (c.table ? G.st[c.table].seat[0] : 9.6) ? 1 : -1) : 1 });
     if (c.state === "drink" && !c.needStamp) icon(c.drink, p.x + 14, p.y - 40, 0.55);
+    if (c.state === "line") {
+      const f = Math.max(0, c.pat / c.patMax), col = f > 0.5 ? "#3fae6b" : f > 0.25 ? "#e0a41c" : "#d94a3a", wob = f < 0.25 ? Math.sin(G.t * 30) * 1.5 : 0;
+      circ(p.x + wob, p.y - 78, 12, "#fff");
+      ctx.beginPath(); ctx.arc(p.x + wob, p.y - 78, 14, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); ctx.strokeStyle = col; ctx.lineWidth = 3.5; ctx.stroke();
+      txt(f < 0.25 ? "!" : "…", p.x + wob, p.y - 78, f < 0.25 ? 15 : 13, f < 0.25 ? "#d94a3a" : "#56606e");
+    }
+    if (c.storm) txt("#@!", p.x, p.y - 74, 13, "#d94a3a");
   } });
   if (G.fix) {
     const u = G.st[G.fix].use;
@@ -1264,7 +1298,7 @@ function brief(n) {
   briefN = n; const cfg = shiftCfg(save.career, n);
   $("brNum").textContent = `Shift ${n} of 10`;
   $("brTitle").textContent = cfg.title; $("brText").textContent = cfg.brief;
-  if (save.career === "bar") $("brText").textContent += ` (Replicators working: ${REPS[n - 1]} of 4.)`;
+  if (save.career === "bar") $("brText").textContent += ` (Replicators working: ${REPS[n - 1]} of 4.) When every table is taken, new patrons wait in line by the door; they are patient, but ${STORM_LIMIT} walk-outs end the shift.`;
   $("brGoals").innerHTML = goalsHTML(cfg);
   show("ovBrief");
 }
@@ -1284,26 +1318,27 @@ $("bBriefBack").onclick = hub;
 function endShift() {
   mode = "menu";
   const cfg = G.cfg, tot = G.done + G.missed, r = { repaired: G.repaired, score: G.score, sat: tot ? G.done / tot : 1, best: G.bestCombo };
-  const stars = goals(cfg, r).filter(g => g[1]).length, c = cfg.career, before = rankIdx(c);
+  const lost = G.over === "storm";
+  const stars = lost ? 0 : goals(cfg, r).filter(g => g[1]).length, c = cfg.career, before = rankIdx(c);
   save[c][cfg.n - 1] = Math.max(save[c][cfg.n - 1], stars);
   if (c === "bar") save.credits += G.credits;
   const pf = prof(c), lvBefore = levelOf(pf.xp), xp = Math.round((G.score / 10 + 40 * stars) * G.xpMul);
   pf.xp += xp;
   writeSave();
   const after = rankIdx(c), lvAfter = levelOf(pf.xp);
-  $("reTitle").textContent = stars ? `Shift ${cfg.n} complete` : `Shift ${cfg.n}: rough one`;
+  $("reTitle").textContent = lost ? `Shift ${cfg.n}: lost` : stars ? `Shift ${cfg.n} complete` : `Shift ${cfg.n}: rough one`;
   $("reStars").innerHTML = "★".repeat(stars) + `<span style="color:#cfc4ae">${"★".repeat(3 - stars)}</span>`;
   $("reGoals").innerHTML = goalsHTML(cfg, r) + `<p class="sub">Score ${r.score} · done ${G.done} · missed ${G.missed} · best combo ${r.best}${c === "bar" ? ` · tips ${G.credits} credits` : ""}</p>`;
   const lo = lvlXP(lvAfter), hi = lvlXP(lvAfter + 1);
   $("reGoals").innerHTML += `<div class="rankrow"><b class="lvl">+${xp} XP</b><div class="xp"><i style="width:${Math.round(100 * (pf.xp - lo) / (hi - lo))}%"></i></div><small>Level ${lvAfter}</small></div>`;
   $("reMsg").textContent = (lvAfter > lvBefore ? `Level up! You are level ${lvAfter}: +${lvAfter - lvBefore} skill point${lvAfter - lvBefore > 1 ? "s" : ""} to spend in the shift list. ` : "")
-    + (after > before ? "Your stars have earned you a promotion." : stars ? "" : "No stars this time. Even the Chief had bad shifts. Probably.");
+    + (lost ? `${STORM_LIMIT} patrons stormed off from the line, so the shift ended early and earns no stars. Keep tables turning over so the line keeps moving.` : after > before ? "Your stars have earned you a promotion." : stars ? "" : "No stars this time. Even the Chief had bad shifts. Probably.");
   $("bNext").disabled = !(stars > 0 && cfg.n < 10);
   if (c === "bar" && cfg.n < 10 && REPS[cfg.n] > REPS[cfg.n - 1]) $("reMsg").textContent += ` Chief Teel has replicator ${REPS[cfg.n]} working for the next shift.`;
   pendingPromo = after > before ? { c, from: before, to: after } : null;
   resultButtons();
   resultSounds = () => { for (let i = 0; i < stars; i++) setTimeout(sfx.star, 200 + i * 220); if (lvAfter > lvBefore) setTimeout(sfx.level, 300 + stars * 220); };
-  buildBreakdown(cfg, G.led, G.score); lastLed = { led: G.led, score: G.score };
+  buildBreakdown(cfg, G.led, G.score, lost); lastLed = { led: G.led, score: G.score };
   G = null;
   show("ovScore");
 }
@@ -1312,7 +1347,7 @@ $("bNext").onclick = () => brief(briefN + 1);
 // ---------------------------------------------------------------- score breakdown, shown before the stars
 let resultSounds = () => {};
 let lastLed = null;
-function buildBreakdown(cfg, L, total) {
+function buildBreakdown(cfg, L, total, lost) {
   $("scNum").textContent = `Shift ${cfg.n}: ${cfg.title}`;
   const esc = t => String(t).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
   const NAMES = { "Serve": "Drinks served", "Take order": "Orders taken", "Stamp": "Drinks stamped", "Power spike": "Power spikes fixed",
@@ -1329,7 +1364,7 @@ function buildBreakdown(cfg, L, total) {
   if (pens.length) h += '<div class="h">Penalties</div>' + pens.map(([l, v]) => row(l, v, "p", "−")).join("");
   if (missed.length) h += '<div class="h">Missed (no points, combo broken)</div>' + missed.map(([l, n]) => `<span class="muted">${esc(l)}</span><span class="muted">×${n}</span><span></span>`).join("");
   h += `<div class="tot"><span>Total</span><span>${total}</span></div></div>`;
-  h += `<p class="sub" style="margin:0">Goal ${cfg.goal}: ${total >= cfg.goal ? "reached" : `${cfg.goal - total} short`}.</p>`;
+  h += `<p class="sub" style="margin:0">Goal ${cfg.goal}: ${total >= cfg.goal ? "reached" : `${cfg.goal - total} short`}.${lost ? ` The shift ended early: ${STORM_LIMIT} patrons stormed off from the line.` : ""}</p>`;
   $("scBody").innerHTML = h;
 }
 $("bScoreOk").onclick = () => { show("ovResult"); resultSounds(); };

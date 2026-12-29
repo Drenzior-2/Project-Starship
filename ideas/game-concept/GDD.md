@@ -353,6 +353,8 @@ and one shop upgrade. PC build only; touch-friendly UI.
 
 **Bar redone around replicators (2026-12-29, the user's design):** there are no separate drink stations. Every drink comes from a replicator, and dirty dishes go back into one. A replicator needs either a recipe (the order taken at the table) or dishes to deal with; it materialises or dematerialises the thing in a sparkle of light in the thing's shape. Only one replicator works on the first bar shift; as demand grows more come online, each repaired by engineering (Chief Teel) during the bar shift before it is needed. Engineering shift 7 ("Replicator duty") is that repair from the engineer's side: a checklist of repair steps in the lounge while the working replicators glitch and the bridge calls. Its numbers are first guesses, checked only by a bot.
 
+**Waiting line (2026-12-29, the user's design):** when the tables are full, patrons queue by the door. Their wait timer runs at half the speed of every other timer; one who waits too long storms off, and two storm-offs end the shift.
+
 ## Open questions for the user
 1. Working title: keep "Deck Shift", or something else?
 2. Art: pixel art or clean vector/painted?
