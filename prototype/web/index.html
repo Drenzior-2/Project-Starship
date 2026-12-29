@@ -922,8 +922,11 @@ $("bResume").onclick = () => { mode = "play"; show(null); };
 $("bQuit").onclick = () => { G = null; mode = "menu"; hub(); };
 
 let pick = { race: "human", career: "eng" };
-function buildCreate() {
+function openCreate() {          // start from the saved character, once, when the screen opens
   if (save) pick = { race: save.race, career: save.career };
+  show("ovCreate"); buildCreate();
+}
+function buildCreate() {
   const pr = $("pRace"), pc = $("pCareer"); pr.innerHTML = ""; pc.innerHTML = "";
   for (const [id, r] of Object.entries(RACES)) {
     const b = document.createElement("button"); b.className = "opt"; b.setAttribute("aria-pressed", pick.race === id);
@@ -1102,10 +1105,10 @@ $("bPromoOk").onclick = () => { promoAnim = null; pendingPromo = null; resultBut
 $("bRetry").onclick = () => brief(briefN);
 $("bHub").onclick = hub;
 
-$("bNew").onclick = () => { show("ovCreate"); buildCreate(); };
+$("bNew").onclick = openCreate;
 $("bCont").onclick = () => hub();
 $("bCreateBack").onclick = () => show("ovTitle");
-$("bLife").onclick = () => { show("ovCreate"); buildCreate(); };
+$("bLife").onclick = openCreate;
 $("bCreate").onclick = () => {
   if (!save) save = blankSave();
   save.race = pick.race; save.career = pick.career; writeSave(); hub();
