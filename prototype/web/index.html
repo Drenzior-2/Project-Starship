@@ -540,10 +540,17 @@ function useRep(id, s) {
   if (i < 0) i = p.hands.findIndex(unwanted);
   if (i < 0) { toast("Bring an order or an empty glass", ...s.use, "#6b6480"); return nextAction(); }
   startWork(0.3, () => {
-    const h = p.hands.splice(i, 1)[0];
+    const h = p.hands[i];
     r.t = 0;
-    if (!h.startsWith("ord:")) { r.state = "clear"; r.item = h; r.time = REP_TIME.glass * G.repMul; sfx.beamOut(); if (h === "glass") addScore(10, s, false); }
+    if (!h.startsWith("ord:")) {         // one command beams away every glass and unwanted drink you carry
+      const gone = p.hands.filter(x => x === "glass" || unwanted(x));
+      p.hands = p.hands.filter(x => !(x === "glass" || unwanted(x)));
+      r.state = "clear"; r.item = gone[0]; r.items = gone; r.time = REP_TIME.glass * G.repMul; sfx.beamOut();
+      const glasses = gone.filter(x => x === "glass").length;
+      if (glasses) addScore(10 * glasses, s, false);
+    }
     else {
+      p.hands.splice(i, 1);
       r.state = "make"; r.item = h.slice(4); r.time = REP_TIME[r.item] * G.repMul; sfx.beamIn();
       if (!p.queue.length && p.hands.length < carryMax()) waitFor();
     }
@@ -922,7 +929,10 @@ function drawStation(s) {
         else txt("REPAIR ME", p.x, p.y - 60, 10, "#ffd23f");
       }
       if (r.state === "make") beam(r.item, p.x, p.y - 54, r.t / r.time, false);
-      else if (r.state === "clear") beam(r.item, p.x, p.y - 54, r.t / r.time, true);
+      else if (r.state === "clear") {
+        const items = r.items || [r.item], n = items.length, sc = n === 1 ? 1.6 : n === 2 ? 1.15 : 0.9, gap = n === 1 ? 0 : 26 / (n - 1);
+        items.forEach((it, k) => beam(it, p.x - 13 * (n > 1) + k * gap, p.y - 54, r.t / r.time, true, sc));
+      }
       else if (r.state === "ready") {
         icon(r.item, p.x, p.y - 54 + Math.sin(G.t * 3) * 1.5, 1.6);
         if (Math.sin(G.t * 6) > 0.6) { ctx.fillStyle = "#fff"; ctx.fillRect(p.x + 8, p.y - 70, 2, 2); }
