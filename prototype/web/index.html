@@ -184,6 +184,10 @@ const CUST = {
   vessari: { drinks: ["wine", "cocktail"], pat: 18, tip: 1.3, decide: 0.8, critic: true },
 };
 const ITEM_NAME = { patch: "patch kit", canister: "coolant", ale: "synth-ale", wine: "wine", cocktail: "cocktail", rock: "rockbrew", glass: "empty glass" };
+// the lounge's replicators: seconds to beam in each drink, or to beam away a glass
+const REP_TIME = { ale: 1.4, wine: 1.6, cocktail: 2.2, rock: 2.6, glass: 1.2 };
+// working replicators per bar shift; in a shift before an increase, Chief Teel repairs the next one
+const REPS = [1, 2, 2, 3, 3, 3, 4, 4, 4, 4];
 
 // [title, briefing, task kinds, alerts, first event, tip shown when it happens]
 const SHIFTS = {
@@ -200,20 +204,20 @@ const SHIFTS = {
     ["The Chief's test", "Chief Teel is watching. Three stars and he might even rumble approvingly.", ["spike", "call", "leak", "coolant"], "yrr", "", ""],
   ],
   bar: [
-    ["Opening night", "The observation lounge is yours. Pour synth-ale at the tap, serve it at the table, then carry the empty glass to the sink.", ["human"], "", "human", "A customer! Tap the ale tap, then their table. Clear the empty glass to the sink."],
-    ["Kett rush", "A Kett courier crew is on shore leave. They order fast and tip big. Don't keep them waiting.", ["human", "kett"], "", "kett", "A Kett! They order fast and tip big. Serve them first."],
-    ["Elegant company", "Space Elves want wine from the bottle shelf. They are patient. Mostly. They will notice.", ["human", "kett", "elf"], "", "elf", "A Space Elf wants wine: tap the wine shelf."],
-    ["Paperwork night", "Varn officers drink cocktails, and every drink must be stamped after serving. Tap their table again.", ["human", "elf", "varn"], "", "varn", "Serve the Varn a cocktail, then tap the table again to stamp it."],
-    ["Rock and rumble", "The Thrumm engineers are off shift. Rockbrew from the grinder, served slow and sure.", ["human", "kett", "varn", "thrumm"], "", "thrumm", "Thrumm drink rockbrew from the rock grinder."],
-    ["The critic", "A Vessari critic is aboard. Serve them late and the review costs you reputation.", ["human", "elf", "thrumm", "vessari"], "", "vessari", "A Vessari critic! Serve them quickly or lose 40 points."],
-    ["Yellow Alert", "The ship's on Yellow Alert. People drink faster when they're nervous.", ["human", "kett", "elf", "varn", "thrumm", "vessari"], "y", "", ""],
+    ["Opening night", "The observation lounge is yours. Every drink comes from the replicators: take a customer's order at their table, tap a replicator to beam the drink in, then serve it. Empty glasses go back into a replicator to be beamed away. Only one replicator works tonight; Chief Teel is repairing the second one during your shift.", ["human"], "", "human", "A customer! Tap their table to take the order, then the green replicator to make it."],
+    ["Kett rush", "Replicator two is back online. A Kett courier crew is on shore leave. They order fast and tip big. Don't keep them waiting.", ["human", "kett"], "", "kett", "A Kett! They order fast and tip big. Serve them first."],
+    ["Elegant company", "Space Elves order wine and are patient. Mostly. They will notice. Chief Teel is in again, working on replicator three.", ["human", "kett", "elf"], "", "elf", "A Space Elf: take the order. The replicator knows wine."],
+    ["Paperwork night", "Three replicators are working. Varn officers drink cocktails, and every drink must be stamped after serving: tap their table again.", ["human", "elf", "varn"], "", "varn", "Serve the Varn a cocktail, then tap the table again to stamp it."],
+    ["Rock and rumble", "The Thrumm engineers are off shift. Rockbrew takes the replicators longest to make.", ["human", "kett", "varn", "thrumm"], "", "thrumm", "A Thrumm wants rockbrew: the slowest drink to replicate."],
+    ["The critic", "A Vessari critic is aboard. Serve them late and the review costs you reputation. Chief Teel is fixing the last replicator.", ["human", "elf", "thrumm", "vessari"], "", "vessari", "A Vessari critic! Serve them quickly or lose 40 points."],
+    ["Yellow Alert", "All four replicators are online, just in time: the ship's on Yellow Alert, and people drink faster when they're nervous.", ["human", "kett", "elf", "varn", "thrumm", "vessari"], "y", "", ""],
     ["Turbulence", "Red Alert: the lounge shakes, and nervous customers lose patience fast.", ["human", "kett", "elf", "varn", "thrumm", "vessari"], "yr", "", ""],
     ["The ambassador's party", "Everyone is here. Everyone is thirsty.", ["human", "kett", "elf", "varn", "thrumm", "vessari"], "yr", "", ""],
     ["Ship's best", "Three stars here and the whole deck talks about you for a year.", ["human", "kett", "elf", "varn", "thrumm", "vessari"], "yrr", "", ""],
   ],
 };
 const UPGRADES = [
-  { id: "mixer", name: "Fast mixer", text: "Cocktails take 1.1 s instead of 1.8 s.", cost: 120 },
+  { id: "mixer", name: "Recipe cache", text: "Replicators work 35% faster.", cost: 120 },
   { id: "stools", name: "Comfy stools", text: "Customers wait 25% longer.", cost: 180 },
   { id: "tray", name: "Serving tray", text: "Carry three things instead of two.", cost: 220 },
 ];
@@ -221,7 +225,7 @@ const UPGRADES = [
 function shiftCfg(career, n) {     // n = 1..10
   const [title, brief, kinds, alerts, first, tip] = SHIFTS[career][n - 1];
   const dur = 75 + 5 * n;
-  const goal = career === "eng" ? 450 + 110 * n : 500 + 150 * n;
+  const goal = career === "eng" ? 450 + 110 * n : 550 + 160 * n;
   return { career, n, title, brief, kinds, alerts, first, tip, dur, goal, comboGoal: 4 + Math.floor(n / 2), sat: 0.85,
            interval: career === "eng" ? Math.max(1.7, 5.4 - 0.37 * n) : Math.max(2.2, 6.6 - 0.45 * n) };
 }
@@ -297,6 +301,8 @@ const sfx = {
   task: () => beep(1200, 0.04, "sine", 0.04),
   alert: () => { for (let i = 0; i < 3; i++) setTimeout(() => beep(700, 0.18, "sawtooth", 0.05, -200), i * 260); },
   star: () => beep(1320, 0.15, "triangle", 0.07),
+  beamIn: () => { for (let i = 0; i < 7; i++) setTimeout(() => beep(900 + i * 160, 0.3, "sine", 0.022, 260), i * 55); },
+  beamOut: () => { for (let i = 0; i < 6; i++) setTimeout(() => beep(1800 - i * 170, 0.25, "sine", 0.02, -260), i * 55); },
   ring: () => { for (let i = 0; i < 4; i++) setTimeout(() => beep(i % 2 ? 1046 : 1318, 0.09, "sine", 0.05), i * 110); },
   fanfare: () => [523, 659, 784, 1046, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, i > 3 ? 0.5 : 0.16, "triangle", 0.08), [0, 150, 300, 450, 700, 850][i])),
   level: () => [784, 988, 1175].forEach((f, i) => setTimeout(() => beep(f, 0.12, "square", 0.04), i * 90)),
@@ -317,13 +323,8 @@ function engRoom() {
   ];
 }
 function barRoom() {
-  const mix = save.upg.mixer ? 1.1 : 1.8;
   return [
-    { id: "tap", name: "Ale tap", kind: "source", item: "ale", time: 0.8, wall: "n", a: [1.5, 0], use: [1.5, 1.0], art: "tap" },
-    { id: "bottles", name: "Wine shelf", kind: "source", item: "wine", time: 1.0, wall: "n", a: [3.6, 0], use: [3.6, 1.0], art: "bottles" },
-    { id: "mixer", name: "Mixer", kind: "source", item: "cocktail", time: mix, wall: "n", a: [5.7, 0], use: [5.7, 1.0], art: "mixer" },
-    { id: "grinder", name: "Rock grinder", kind: "source", item: "rock", time: 1.3, wall: "n", a: [7.8, 0], use: [7.8, 1.0], art: "grinder" },
-    { id: "sink", name: "Sink", kind: "sink", item: "glass", time: 0.6, wall: "w", a: [0, 3.0], use: [1.0, 3.0], art: "sink" },
+    ...[1.6, 3.7, 5.8, 7.9].map((x, i) => ({ id: "r" + (i + 1), name: "Replicator " + (i + 1), kind: "rep", wall: "n", a: [x, 0], use: [x, 1.0], art: "rep" })),
     { id: "t1", name: "Table", kind: "table", a: [3.2, 3.6], use: [4.15, 3.6], seat: [3.0, 4.4], art: "table", r: 0.6 },
     { id: "t2", name: "Table", kind: "table", a: [6.6, 3.6], use: [7.55, 3.6], seat: [6.4, 4.4], art: "table", r: 0.6 },
     { id: "t3", name: "Table", kind: "table", a: [3.2, 6.4], use: [4.15, 6.4], seat: [3.0, 7.2], art: "table", r: 0.6 },
@@ -350,6 +351,12 @@ function startShift(career, n) {
     tables: {},
   };
   for (const s of stations) if (s.kind === "table") G.tables[s.id] = { cust: null, dirty: false };
+  if (career === "bar") {
+    const on = REPS[n - 1];
+    G.reps = {}; [1, 2, 3, 4].forEach(i => G.reps["r" + i] = { state: i <= on ? "idle" : "off", item: null, t: 0, time: 1 });
+    G.fix = n < 10 && REPS[n] > on ? "r" + (on + 1) : null;        // Chief Teel's repair this shift
+    G.repMul = save.upg.mixer ? 0.65 : 1;
+  }
   if (career === "bar") G.p = { ...G.p, x: 5.0, y: 2.1 };
   mode = "play";
   show(null);
@@ -399,7 +406,7 @@ function spawnCust(force) {
 function addOrder(c) {
   const def = CUST[c.race];
   const pat = def.pat * (save.upg.stools ? 1.25 : 1) * G.patMul * (G.introCust === c.id ? 1.5 : 1);
-  G.tasks.push({ id: uid++, st: c.table, icon: c.drink, needs: c.drink, work: 0.5, pat, patMax: pat, pts: 50, cust: c.id, label: "Order" });
+  G.tasks.push({ id: uid++, st: c.table, icon: "order", needs: null, work: 0.4, pat: pat * 0.8, patMax: pat * 0.8, pts: 15, cust: c.id, label: "Take order" });
   sfx.task();
 }
 
@@ -408,6 +415,7 @@ function enqueue(stId) {
   const q = G.p.queue;
   if (q.length >= 4) { toast("Queue full", G.p.x, G.p.y, "#d94a3a"); return; }
   q.push(stId); sfx.tap();
+  if (G.p.work?.wait) { G.p.work = null; return nextAction(); }
   if (!G.p.work && !G.p.path.length && q.length === 1) nextAction();
 }
 
@@ -443,6 +451,7 @@ function arrive() {
   const task = G.tasks.find(t => t.st === id);
   const full = p.hands.length >= carryMax();
   if (task) {
+    if (task.label === "Take order" && full) { toast("Hands full", ...s.use, "#d94a3a"); return nextAction(); }
     if (task.needs && !p.hands.includes(task.needs)) { toast(`Needs ${ITEM_NAME[task.needs]}`, ...s.use, "#d94a3a"); sfx.miss(); return nextAction(); }
     return startWork(task.work, () => completeTask(task), s);
   }
@@ -450,11 +459,7 @@ function arrive() {
     if (full) { toast("Hands full", ...s.use, "#d94a3a"); return nextAction(); }
     return startWork(s.time, () => { p.hands.push(s.item); sfx.pick(); }, s);
   }
-  if (s.kind === "sink") {
-    const i = p.hands.indexOf("glass");
-    if (i < 0) { toast("Nothing to wash", ...s.use, "#6b6480"); return nextAction(); }
-    return startWork(s.time, () => { p.hands.splice(p.hands.indexOf("glass"), 1); addScore(10, s, false); }, s);
-  }
+  if (s.kind === "rep") return useRep(id, s);
   if (s.kind === "table") {
     const tb = G.tables[id];
     if (tb.dirty) {
@@ -467,6 +472,33 @@ function arrive() {
 
 function startWork(time, fn, s) {
   G.p.work = { t: 0, time: time * G.workMul, fn, st: s.id };
+}
+
+// a replicator takes the first order ticket or empty glass you carry. After placing an order you wait
+// at it and collect the drink, unless you tap somewhere else (the drink then waits on the pad)
+function useRep(id, s) {
+  const r = G.reps[id], p = G.p, full = p.hands.length >= carryMax();
+  const collect = () => { if (r.state !== "ready") return; if (p.hands.length >= carryMax()) { toast("Hands full", ...s.use, "#d94a3a"); return; } p.hands.push(r.item); r.state = "idle"; r.item = null; sfx.pick(); };
+  const waitFor = () => { p.work = { t: 0, time: r.time - r.t + 0.05, fn: collect, st: id, wait: true }; };
+  if (r.state === "off") { toast(G.fix === id ? "Under repair" : "Offline", ...s.use, "#d94a3a"); return nextAction(); }
+  if (r.state === "ready") { if (full) { toast("Hands full", ...s.use, "#d94a3a"); return nextAction(); } return startWork(0.2, collect, s); }
+  if (r.state === "make") { if (full) { toast("Hands full", ...s.use, "#d94a3a"); return nextAction(); } waitFor(); return; }
+  if (r.state === "clear") { toast("Busy", ...s.use, "#6b6480"); return nextAction(); }
+  // orders first, then empty glasses, then drinks nobody is waiting for
+  const unwanted = h => REP_TIME[h] && h !== "glass" && !G.tasks.some(t => t.needs === h);
+  let i = p.hands.findIndex(h => h.startsWith("ord:"));
+  if (i < 0) i = p.hands.indexOf("glass");
+  if (i < 0) i = p.hands.findIndex(unwanted);
+  if (i < 0) { toast("Bring an order or an empty glass", ...s.use, "#6b6480"); return nextAction(); }
+  startWork(0.3, () => {
+    const h = p.hands.splice(i, 1)[0];
+    r.t = 0;
+    if (!h.startsWith("ord:")) { r.state = "clear"; r.item = h; r.time = REP_TIME.glass * G.repMul; sfx.beamOut(); if (h === "glass") addScore(10, s, false); }
+    else {
+      r.state = "make"; r.item = h.slice(4); r.time = REP_TIME[r.item] * G.repMul; sfx.beamIn();
+      if (!p.queue.length && p.hands.length < carryMax()) waitFor();
+    }
+  }, s);
 }
 
 function addScore(base, s, perfectOK, extraMul = 1) {
@@ -482,18 +514,26 @@ function completeTask(task) {
   const s = G.st[task.st], p = G.p;
   if (G.tip && task.icon === G.tip.icon) G.tip.until = Math.min(G.tip.until, G.t + 1.2);
   if (task.needs) p.hands.splice(p.hands.indexOf(task.needs), 1);
+  if (task.label === "Take order") {
+    const c = G.custs.find(c => c.id === task.cust);
+    if (c) {
+      p.hands.push("ord:" + c.drink);
+      const def = CUST[c.race], pat = def.pat * (save.upg.stools ? 1.25 : 1) * G.patMul * (G.introCust === c.id ? 1.5 : 1);
+      G.tasks.push({ id: uid++, st: c.table, icon: c.drink, needs: c.drink, work: 0.5, pat, patMax: pat, pts: 50, cust: c.id, label: "Serve" });
+    }
+  }
   G.tasks = G.tasks.filter(t => t !== task);
   G.combo++; G.bestCombo = Math.max(G.bestCombo, G.combo); G.done++;
   const perfectOK = task.pat / task.patMax > 0.5;
   let extra = 1;
   if (task.cust) {
     const c = G.custs.find(c => c.id === task.cust);
-    if (c && task.label === "Order") {
+    if (c && task.label === "Serve") {
       extra = CUST[c.race].tip;
       if (CUST[c.race].critic && task.pat / task.patMax < 0.4) { G.score -= 40; toast("Bad review! -40", ...s.a, "#d94a3a", 22); }
       c.state = "drink"; c.t = 0; c.mood = 1;
       if (CUST[c.race].stamp) { c.needStamp = true; G.tasks.push({ id: uid++, st: c.table, icon: "stamp", needs: null, work: 0.6, pat: 9 * G.patMul, patMax: 9 * G.patMul, pts: 25, cust: c.id, label: "Stamp" }); }
-    } else if (c) { c.needStamp = false; c.t = 0; }
+    } else if (c && task.label === "Stamp") { c.needStamp = false; c.t = 0; }
   }
   const got = addScore(task.pts, s, perfectOK, extra);
   if (G.cfg.career === "bar") G.credits += Math.round(got / 10 * G.creditMul);
@@ -509,7 +549,8 @@ function missTask(task) {
     const c = G.custs.find(c => c.id === task.cust);
     if (c) {
       if (task.label === "Stamp") { toast("Unstamped! Complaint", ...s.a, "#d94a3a"); G.score = Math.max(0, G.score - 20); c.needStamp = false; c.t = 99; }
-      else { c.state = "leave"; c.mood = -1; toast("Left angry", ...s.a, "#d94a3a"); G.tables[c.table].cust = null; c.table = null;
+      else { if (task.label === "Serve") { const k = G.p.hands.indexOf("ord:" + c.drink); if (k >= 0) G.p.hands.splice(k, 1); }
+             c.state = "leave"; c.mood = -1; toast("Left angry", ...s.a, "#d94a3a"); G.tables[c.table].cust = null; c.table = null;
              if (CUST[c.race].critic) { G.score = Math.max(0, G.score - 40); toast("Bad review! -40", ...s.a, "#d94a3a", 22); } }
     }
   } else toast(`${task.label} missed`, ...s.a, "#d94a3a");
@@ -557,6 +598,12 @@ function update(dt) {
     }
   }
   G.custs = G.custs.filter(c => !c.gone);
+  if (G.reps) for (const [id, r] of Object.entries(G.reps)) {
+    if (r.state !== "make" && r.state !== "clear") continue;
+    r.t += dt;
+    if (r.t >= r.time) { if (r.state === "make") { r.state = "ready"; beep(1568, 0.08, "sine", 0.04); } else { r.state = "idle"; r.item = null; } }
+  }
+  if (G.fix && Math.random() < dt * 2.5) { const p0 = iso(...G.st[G.fix].a); for (let i = 0; i < 6; i++) G.sparks.push({ x: p0.x + (Math.random() - 0.5) * 20, y: p0.y - 24, vx: (Math.random() - 0.5) * 120, vy: -Math.random() * 120, t: 0, c: Math.random() < 0.5 ? "#ffd23f" : "#7fe0d6" }); }
   // player
   const p = G.p;
   if (p.work) {
@@ -630,7 +677,9 @@ function drawRoom() {
   // wall trim stripe and windows
   wallQuad("n", 0, GW, WALL - 14, WALL - 8, C.trim, null);
   wallQuad("w", 0, GH, WALL - 14, WALL - 8, C.trim, null);
-  if (career === "bar") {    // the big observation windows, with stars
+  if (career === "bar") {    // the drinks menu and the big observation windows, with stars
+    wallQuad("w", 1.0, 3.4, 40, 96, "#2b2233");
+    ["ale", "wine", "cocktail", "rock"].forEach((d, i) => { const q = iso(0, 1.4 + i * 0.6); icon(d, q.x, q.y - 66 - (i % 2) * 4, 0.6); });
     for (const [a, b] of [[8.6, 9.8]]) wallQuad("n", a, b, 26, 96, "#0e1830");
     for (const [a, b] of [[4.4, 7.8]]) {
       wallQuad("w", a, b, 22, 98, "#0e1830");
@@ -658,6 +707,10 @@ function drawRoom() {
 
 // ---------------------------------------------------------------- icons
 function icon(kind, x, y, s = 1) {
+  if (kind.startsWith("ord:")) {       // a ticket with the drink on it
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s); rrect(-10, -12, 20, 24, 3, "#f4f4f0"); rrect(-10, -12, 20, 5, 2, "#1f8a8a", null); ctx.restore();
+    return icon(kind.slice(4), x, y + 3 * s, s * 0.62);
+  }
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
   switch (kind) {
     case "spike": poly([[-4, -12], [6, -12], [1, -2], [8, -2], [-6, 13], [-2, 1], [-8, 1]], "#ffd23f"); break;
@@ -680,10 +733,47 @@ function icon(kind, x, y, s = 1) {
       circ(4, -7, 3, "#8bbf4a"); break;
     case "rock": rrect(-9, -9, 18, 19, 4, "#8d8a86"); circ(-3, -3, 2.5, "#c9a24a"); circ(3, 3, 2, "#6fb0b8"); circ(-2, 5, 2, "#a0628a"); break;
     case "stamp": rrect(-4, -12, 8, 10, 2, "#6b4a2a"); rrect(-10, -3, 20, 8, 2, "#c0392b"); txt("OK", 0, 10, 9, "#c0392b"); break;
+    case "order": rrect(-9, -12, 18, 23, 3, "#f4f4f0"); ctx.strokeStyle = "#9aa3ad"; ctx.lineWidth = 1.5;
+      for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(-5, -6 + i * 5); ctx.lineTo(5, -6 + i * 5); ctx.stroke(); }
+      txt("?", 6, 8, 13, "#1f8a8a"); break;
     case "glass": ctx.beginPath(); ctx.moveTo(-7, -10); ctx.lineTo(7, -10); ctx.lineTo(5, 10); ctx.lineTo(-5, 10); ctx.closePath();
       ctx.fillStyle = "#e6eef2"; ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.stroke(); circ(1, 4, 2, "#c4b8a0", null); break;
   }
   ctx.restore();
+}
+
+// ---------------------------------------------------------------- replicator beam
+const SHAPES = {};
+function shapePts(kind) {            // points inside the item's silhouette, at icon scale 1
+  if (SHAPES[kind]) return SHAPES[kind];
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const k = c.getContext("2d");
+  withCtx(k, () => icon(kind, 32, 32, 1.6));
+  const d = k.getImageData(0, 0, 64, 64).data, pts = [];
+  for (let y = 0; y < 64; y += 2) for (let x = 0; x < 64; x += 2) if (d[(y * 64 + x) * 4 + 3] > 120) pts.push([(x - 32) / 1.6, (y - 32) / 1.6]);
+  return SHAPES[kind] = pts;
+}
+const smooth = (a, b, v) => { const u = Math.max(0, Math.min(1, (v - a) / (b - a))); return u * u * (3 - 2 * u); };
+function beam(kind, x, y, p, out, s = 1.6) {
+  // materialise: sparkles gather in the item's shape and the item fades in; dematerialise: the reverse
+  const itemA = out ? 1 - smooth(0.05, 0.6, p) : smooth(0.45, 0.95, p);
+  const glow = Math.sin(Math.PI * Math.min(1, Math.max(0, p)));
+  const g = ctx.createLinearGradient(0, y - 40, 0, y + 22);
+  g.addColorStop(0, "rgba(191,232,255,0)"); g.addColorStop(0.5, `rgba(191,232,255,${0.35 * glow})`); g.addColorStop(1, "rgba(191,232,255,0)");
+  ctx.fillStyle = g; ctx.fillRect(x - 17, y - 40, 34, 64);
+  ctx.globalCompositeOperation = "lighter";
+  if (itemA > 0.01) { ctx.globalAlpha = itemA; icon(kind, x, y, s); ctx.globalAlpha = 1; }
+  const pts = shapePts(kind);
+  for (let i = 0; i < pts.length; i += 2) {
+    const a = glow * (0.5 + 0.5 * Math.sin(G.t * 19 + i * 2.39)) * (0.7 + 0.3 * Math.sin(i * 7.1));
+    if (a < 0.12) continue;
+    ctx.globalAlpha = a; ctx.fillStyle = i % 3 ? "#e8f6ff" : "#fff2b0";
+    const px = x + pts[i][0] * s, py = y + pts[i][1] * s + Math.sin(G.t * 5 + i) * 1.2;
+    ctx.fillRect(px - 1.3, py - 1.3, 2.6, 2.6);
+  }
+  ctx.globalAlpha = glow * 0.8; ctx.fillStyle = "#ffffff";
+  for (let i = 0; i < 4; i++) { const yy = y + 20 - ((G.t * 50 + i * 16) % 60); ctx.fillRect(x - 13 + i * 8, yy, 1.5, 5); }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
 }
 
 // ---------------------------------------------------------------- rank pips
@@ -740,22 +830,26 @@ function drawStation(s) {
       rrect(p.x - 28, p.y - 80, 56, 82, 6, "#7b8796");
       for (let i = 0; i < 3; i++) icon("canister", p.x - 15 + i * 15, p.y - 46, 0.85);
       txt("COOLANT", p.x, p.y - 70, 10, "#fff"); break;
-    case "tap": case "bottles": case "mixer": case "grinder": {
-      // the bar back: counter on the north wall
-      wallQuad("n", s.a[0] - 0.8, s.a[0] + 0.8, 0, 36, "#7a4f3a");
-      wallQuad("n", s.a[0] - 0.8, s.a[0] + 0.8, 36, 40, "#c9a24a");
-      const ic = { tap: "ale", bottles: "wine", mixer: "cocktail", grinder: "rock" }[s.art];
-      if (s.art === "bottles") { for (let i = 0; i < 4; i++) rrect(p.x - 20 + i * 11, p.y - 78, 7, 26, 3, ["#8a2c5a", "#3fae6b", "#8a2c5a", "#c9a24a"][i]); }
-      else if (s.art === "tap") { rrect(p.x - 6, p.y - 84, 12, 40, 4, "#c9a24a"); rrect(p.x - 14, p.y - 52, 28, 6, 2, "#9aa3ad"); }
-      else if (s.art === "mixer") { rrect(p.x - 14, p.y - 80, 28, 36, 8, "#ff8ac2"); circ(p.x, p.y - 62, 6, "#fff"); }
-      else { rrect(p.x - 16, p.y - 80, 32, 36, 4, "#8d8a86"); poly([[p.x - 10, p.y - 80], [p.x, p.y - 92], [p.x + 10, p.y - 80]], "#7fd4d0"); }
-      icon(ic, p.x + 26, p.y - 104, 0.8);
+    case "rep": {
+      const r = G.reps[s.id], off = r.state === "off", x = s.a[0];
+      wallQuad("n", x - 0.7, x + 0.7, 0, 102, "#56606e");
+      wallQuad("n", x - 0.5, x + 0.5, 26, 92, off ? "#1b2130" : "#22324a");
+      wallQuad("n", x - 0.5, x + 0.5, 26, 31, off ? "#3a4252" : "#9fd8ee", null);
+      wallQuad("n", x - 0.5, x + 0.5, 88, 92, off ? "#3a4252" : "#7fe0d6", null);
+      const busy = r.state === "make" || r.state === "clear";
+      circ(p.x, p.y - 112, 4.5, off ? "#d94a3a" : busy ? "#ffd23f" : "#3fae6b", C.ink, 1.5);
+      txt(s.id.slice(1), p.x - 16, p.y - 13, 10, "#c4ccd6");
+      if (off) {
+        if (G.fix === s.id) wallQuad("n", x - 0.5, x + 0.1, 40, 76, "#7b8796");
+        else txt("OFFLINE", p.x, p.y - 60, 10, "#d94a3a");
+      }
+      if (r.state === "make") beam(r.item, p.x, p.y - 54, r.t / r.time, false);
+      else if (r.state === "clear") beam(r.item, p.x, p.y - 54, r.t / r.time, true);
+      else if (r.state === "ready") {
+        icon(r.item, p.x, p.y - 54 + Math.sin(G.t * 3) * 1.5, 1.6);
+        if (Math.sin(G.t * 6) > 0.6) { ctx.fillStyle = "#fff"; ctx.fillRect(p.x + 8, p.y - 70, 2, 2); }
+      }
       break; }
-    case "sink":
-      wallQuad("w", s.a[1] - 0.7, s.a[1] + 0.7, 0, 34, "#9aa3ad");
-      ell(p.x, p.y - 36, 18, 6, "#bfe8f5");
-      rrect(p.x - 3, p.y - 64, 6, 24, 3, "#c4ccd6"); txt("SINK", p.x, p.y - 80, 11, "#56606e");
-      break;
     case "table": {
       const tb = G.tables[s.id];
       ell(p.x, p.y, 30, 14, "#00000022", null);
@@ -823,7 +917,7 @@ function drawBubble(t) {
   circ(x + wob, y, 21, "#fff");
   ctx.beginPath(); ctx.arc(x + wob, y, 24, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); ctx.strokeStyle = col; ctx.lineWidth = 5; ctx.stroke();
   icon(t.icon, x + wob, y, 0.9);
-  if (t.needs && t.label !== "Order") { circ(x + 20, y + 16, 11, "#fff8e8", C.ink, 1.5); icon(t.needs, x + 20, y + 16, 0.5); }
+  if (t.needs && t.label !== "Serve") { circ(x + 20, y + 16, 11, "#fff8e8", C.ink, 1.5); icon(t.needs, x + 20, y + 16, 0.5); }
 }
 
 function drawHUD() {
@@ -872,6 +966,16 @@ function render() {
     figure(c.race, p.x, p.y, c.mood < 0 ? "#8a5a5a" : "#6b7a8a", c.mood > 0 ? "#ffd23f" : "#c4ccd6", { bob: c.t * 9, face: c.state === "leave" || c.state === "walk" ? (c.x < (c.table ? G.st[c.table].seat[0] : 9.6) ? 1 : -1) : 1 });
     if (c.state === "drink" && !c.needStamp) icon(c.drink, p.x + 14, p.y - 40, 0.55);
   } });
+  if (G.fix) {
+    const u = G.st[G.fix].use;
+    things.push({ d: u[0] + u[1] - 0.2, f: () => {
+      const p = iso(u[0] - 0.15, u[1] - 0.35);
+      figure("thrumm", p.x, p.y, "#d9822b", "#ffd08a", { bob: G.t * 4, face: Math.sin(G.t * 0.7) > 0 ? 1 : -1, pips: [1, 1, 1] });
+      const f = Math.min(1, G.t / G.cfg.dur);
+      rrect(p.x - 26, p.y - 84, 52, 8, 4, "#24202e", null); rrect(p.x - 25, p.y - 83, 50 * f, 6, 3, "#d9822b", null);
+      txt("Chief Teel", p.x, p.y - 94, 11, "#d9822b");
+    } });
+  }
   const P = G.p;
   things.push({ d: P.x + P.y + 0.05, f: () => {
     const p = iso(P.x, P.y), eng = G.cfg.career === "eng";
@@ -1006,6 +1110,7 @@ function brief(n) {
   briefN = n; const cfg = shiftCfg(save.career, n);
   $("brNum").textContent = `Shift ${n} of 10`;
   $("brTitle").textContent = cfg.title; $("brText").textContent = cfg.brief;
+  if (save.career === "bar") $("brText").textContent += ` (Replicators working: ${REPS[n - 1]} of 4.)`;
   $("brGoals").innerHTML = goalsHTML(cfg);
   show("ovBrief");
 }
@@ -1040,6 +1145,7 @@ function endShift() {
   $("reMsg").textContent = (lvAfter > lvBefore ? `Level up! You are level ${lvAfter}: +${lvAfter - lvBefore} skill point${lvAfter - lvBefore > 1 ? "s" : ""} to spend in the shift list. ` : "")
     + (after > before ? "Your stars have earned you a promotion." : stars ? "" : "No stars this time. Even the Chief had bad shifts. Probably.");
   $("bNext").disabled = !(stars > 0 && cfg.n < 10);
+  if (c === "bar" && cfg.n < 10 && REPS[cfg.n] > REPS[cfg.n - 1]) $("reMsg").textContent += ` Chief Teel has replicator ${REPS[cfg.n]} working for the next shift.`;
   pendingPromo = after > before ? { c, from: before, to: after } : null;
   resultButtons();
   for (let i = 0; i < stars; i++) setTimeout(sfx.star, 200 + i * 220);
@@ -1129,7 +1235,7 @@ function start(data) {
 }
 window.claude?.hot?.snapshot?.(() => ({ save }));
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
-window.__deck = { showPromo: p => { $("ovResult").classList.add("on"); showPromo(p); }, step: dt => update(dt), get G() { return G; }, get save() { return save; }, enqueue: id => enqueue(id), startShift: (c, n) => startShift(c, n), setSave: s => { save = migrate(s); } };
+window.__deck = { cap: () => carryMax(), showPromo: p => { $("ovResult").classList.add("on"); showPromo(p); }, step: dt => update(dt), get G() { return G; }, get save() { return save; }, enqueue: id => enqueue(id), startShift: (c, n) => startShift(c, n), setSave: s => { save = migrate(s); } };
 }
 </script>
 </body>

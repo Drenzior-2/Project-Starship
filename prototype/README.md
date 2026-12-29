@@ -9,7 +9,8 @@ It is a throwaway test of the core loop, written before the engine is chosen (GD
 - Character creation: Human or Space Elf, Engineering Ensign or Bartender.
 - Ten shifts per career on the Kestrel-class *Wayfarer*. Each shift is 80-125 s and has three stars: score goal, satisfaction 85% (tasks done vs missed), and a combo goal.
 - Engineering: power spikes at three junctions, bridge calls, conduit leaks (fetch a patch kit) and a hot warp core (fetch coolant).
-- Bar: customers (human, Kett, Space Elf, Varn, Thrumm, Vessari) sit at four tables and order ale, wine, cocktails or rockbrew. Pour it, serve it, then clear the glass to the sink. Varn drinks must be stamped. Vessari critics cost reputation when served late.
+- Bar: customers (human, Kett, Space Elf, Varn, Thrumm, Vessari) sit at four tables. Every drink comes from the replicators on the back wall: tap the table to take the order (you get a ticket), tap a replicator to beam the drink in (you wait and collect it, or tap elsewhere and come back), then serve it. Empty glasses, and drinks nobody wants any more, go back into a replicator to be beamed away. Drinks take 1.4 s (synth-ale) to 2.6 s (rockbrew) to replicate. Varn drinks must be stamped. Vessari critics cost reputation when served late.
+- Replicators come online as the lounge gets busier: 1 on shift 1, 2 from shift 2, 3 from shift 4, 4 from shift 7. On shifts 1, 3 and 6 Chief Teel spends your shift repairing the next one, so it works the shift after.
 - Yellow and Red Alerts from shift 4 (engineering) or 7 (bar) onwards.
 - Every shift that brings something new starts with it, with a tip on screen (shift 2's first event is a bridge call, and its briefing explains calls). The player starts in open floor with a "YOU" marker.
 - Ranks, shown as pips (officers: gold diamonds, a hollow one is a half rank; civilians: brass studs) on the HUD, the uniform, the shift list and a rank ladder:
@@ -17,7 +18,7 @@ It is a throwaway test of the core loop, written before the engine is chosen (GD
   - Bar: Apprentice, Journeyman at 8, Owner at 16, Ship's Finest at 25.
   - Each promotion gets its own ceremony window: the new pip pops in, a word from the Captain (or Quartermaster Dovi), the perks, and the ladder. Each gives 2 skill points and a perk (tool belt, longer bridge calls, score bonus, calmer alerts; regulars, tips, score bonus).
 - Skills (per career): XP from every shift (score / 10 + 40 per star) gives levels (level n at 50 n (n - 1) XP); each level gives 1 skill point. Agility (move speed), Dexterity (work speed), Composure (patience), Flair (combo cap and score), Grip (carry, 2 ranks) and Savvy (XP and tips). Spend points on the shift list.
-- Tips buy lounge upgrades: fast mixer, comfy stools, serving tray.
+- Tips buy lounge upgrades: recipe cache (replicators 35% faster), comfy stools, serving tray.
 - Progress is saved in the browser (localStorage).
 
 ## Controls
