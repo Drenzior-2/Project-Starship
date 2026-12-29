@@ -23,7 +23,8 @@ It is a throwaway test of the core loop, written before the engine is chosen (GD
   - Each promotion gets its own ceremony window: the new pip pops in, a word from the Captain (or Quartermaster Dovi), the perks, and the ladder. Each gives 2 skill points and a perk (tool belt, longer bridge calls, score bonus, calmer alerts; regulars, tips, score bonus).
 - Skills (per career): XP from every shift (score / 10 + 40 per star) gives levels (level n at 50 n (n - 1) XP); each level gives 1 skill point. Agility (move speed), Dexterity (work speed), Composure (patience), Flair (combo cap and score), Grip (carry, 2 ranks) and Savvy (XP and tips). Bartenders also have Replicator tuning (replicators 10% faster per rank). Spend points on the shift list.
 - Tips buy lounge upgrades: recipe cache (replicators 35% faster), comfy stools, serving tray.
-- Every shift ends with a score breakdown before the stars: points per kind of work, then what the combo, perfect work, tips and skills added, penalties, and what was missed; the rows always add up to the score.
+- How you are doing: under the timer, a rating slider shows your pace toward the score goal (red, amber, green; the black tick is the goal), and three small stars beside it light up for each goal you are meeting right now.
+- When the shift ends the room freezes under a "SHIFT OVER" (or "SHIFT LOST") banner with the score and stars, then one results screen: a verdict (rough, decent, good, outstanding), the score on the same slider against the goal, stat tiles (bartender: score, drinks served, satisfaction, walk-outs, left angry, best combo, tips; engineer: score, jobs done, missed, satisfaction, best combo, the repair), the three goals, XP and level. A "Score breakdown" button opens the detailed breakdown (points per kind of work, combo, perfect work, tips, skills, penalties, misses), whose rows always add up to the score.
 - Progress is saved in the browser (localStorage).
 
 ## Controls

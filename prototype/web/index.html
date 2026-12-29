@@ -69,6 +69,16 @@ button:disabled{opacity:.45;cursor:default}
 .dots i{color:#cfc4ae;font-style:normal}
 .skill button{min-width:46px;padding:0;flex:none;font-size:26px;line-height:1}
 .lvl{color:#1f8a8a;font-weight:700}
+.meter{position:relative;height:16px;border-radius:8px;margin:22px 0 26px;background:linear-gradient(90deg,#d94a3a 0 40%,#e0a41c 40% 66.7%,#3fae6b 66.7%)}
+.meter .tick{position:absolute;left:66.7%;top:-6px;bottom:-6px;width:3px;background:#24202e;border-radius:2px}
+.meter .tick b{position:absolute;top:22px;left:50%;transform:translateX(-50%);font:700 12px "Chakra Petch";white-space:nowrap;color:#24202e}
+.meter .knob{position:absolute;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:#fff;border:4px solid #24202e;box-shadow:0 2px 6px #0004}
+.meter .val{position:absolute;bottom:22px;transform:translateX(-50%);font:700 15px "Chakra Petch";white-space:nowrap}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:8px;margin:6px 0 10px}
+.tile{background:#f8f2e6;border-radius:12px;padding:8px 12px}
+.tile b{display:block;font:700 24px "Chakra Petch";line-height:1.1}
+.tile small{color:#5a5468}
+.tile.bad b{color:#b8392b}.tile.good b{color:#2f8f55}
 .bd{display:grid;grid-template-columns:minmax(0,1fr) minmax(60px,30%) 70px;gap:4px 12px;align-items:center;margin:4px 0 10px}
 .bd .h{grid-column:1/-1;font:700 15px "Chakra Petch";color:#14334a;margin-top:8px;border-bottom:2px solid #d8ccb4;padding-bottom:2px}
 .bd .bar{height:10px;border-radius:5px;background:#1f8a8a}
@@ -116,19 +126,22 @@ button:disabled{opacity:.45;cursor:default}
   <div class="row"><button id="bGo">Start shift</button><button id="bBriefBack" class="alt">Back</button></div>
 </div></div>
 
-<div class="ov" id="ovResult"><div class="card" style="max-width:560px">
-  <h2 id="reTitle"></h2>
+<div class="ov" id="ovResult"><div class="card" style="max-width:640px">
+  <span class="badge" id="reNum"></span>
+  <h1 id="reTitle" style="margin-top:6px"></h1>
   <div class="big" id="reStars"></div>
+  <div id="reScore"></div>
+  <div class="tiles" id="reStats"></div>
   <div id="reGoals"></div>
   <p id="reMsg"></p>
-  <div class="row"><button id="bPromo" class="gold" hidden>Promotion ceremony</button><button id="bNext">Next shift</button><button id="bRetry" class="alt">Retry</button><button id="bHub" class="alt">Shift list</button></div>
+  <div class="row"><button id="bPromo" class="gold" hidden>Promotion ceremony</button><button id="bNext">Next shift</button><button id="bRetry" class="alt">Retry</button><button id="bHub" class="alt">Shift list</button><button id="bBreak" class="alt">Score breakdown</button></div>
 </div></div>
 
 <div class="ov" id="ovScore"><div class="card" style="max-width:600px">
   <span class="badge" id="scNum"></span>
   <h2>Score breakdown</h2>
   <div id="scBody"></div>
-  <div class="row"><button id="bScoreOk">See your stars</button></div>
+  <div class="row"><button id="bScoreOk">Back to results</button></div>
 </div></div>
 
 <div class="ov" id="ovPause"><div class="card" style="max-width:420px">
@@ -683,6 +696,11 @@ function update(dt) {
   if (mode !== "play") return;
   const cfg = G.cfg;
   G.t += dt; G.shake = Math.max(0, G.shake - dt); G.youT = Math.max(0, G.youT - dt);
+  if (G.ending) {                       // the shift is over: hold the banner a moment, then the results
+    for (const s of G.sparks) { s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 420 * dt; }
+    if (G.t - G.ending > 1.8) endShift();
+    return;
+  }
   // alerts
   for (const a of alertTimes(cfg)) {
     if (!G.alertsDone.includes(a.at) && G.t >= a.at) { G.alertsDone.push(a.at); G.alert = { ...a, until: a.at + a.len }; sfx.alert(); }
@@ -768,7 +786,10 @@ function update(dt) {
   G.sparks = G.sparks.filter(s => s.t < 0.7);
   for (const tt of G.toasts) tt.t += dt;
   G.toasts = G.toasts.filter(tt => tt.t < 1.3);
-  if (G.t >= cfg.dur + 0.4 || (G.over && G.t >= G.overAt)) endShift();
+  if (G.t >= cfg.dur || (G.over && G.t >= G.overAt)) {
+    G.ending = G.t; G.p.queue.length = 0;
+    if (G.over) sfx.miss(); else [784, 659, 523].forEach((f, i) => setTimeout(() => beep(f, 0.22, "triangle", 0.07), i * 160));
+  }
 }
 
 // ================================================================ drawing
@@ -1090,20 +1111,37 @@ function drawBubble(t) {
   if (t.needs && t.label !== "Serve") { circ(x + 20, y + 16, 11, "#fff8e8", C.ink, 1.5); icon(t.needs, x + 20, y + 16, 0.5); }
 }
 
+const starPts = (x, y, r) => Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.45 : r; return [x + Math.cos(a) * q, y + Math.sin(a) * q]; });
+// live rating: pace toward the score goal, and which goals are met right now
+function rating(final) {
+  const cfg = G.cfg, tot = G.done + G.missed, sat = tot ? G.done / tot : 1;
+  const pace = final || G.t >= cfg.dur ? G.score / cfg.goal : G.t < 8 ? 0.67 : (G.score / G.t * cfg.dur) / cfg.goal;
+  return {
+    pos: Math.max(0, Math.min(1, pace / 1.5)),
+    stars: [final ? G.score >= cfg.goal : G.score >= cfg.goal || (G.t >= 8 && pace >= 1), sat >= cfg.sat, cfg.repair ? !!G.repaired : G.bestCombo >= cfg.comboGoal],
+  };
+}
 function drawHUD() {
   const cfg = G.cfg, left = Math.max(0, cfg.dur - G.t);
   rrect(10, 10, W - 20, 52, 12, "#efe6d6ee", "#c9bca3", 2);
   G.pips.forEach((f, i) => pipShape(30 + i * 15, 32, 6, f, cfg.career));
   txt(`${cfg.n}. ${cfg.title}`, 34 + G.pips.length * 15, 32, 16, C.ink, "left");
-  rrect(330, 26, 200, 18, 9, "#d8ccb4", null);
-  rrect(330, 26, 200 * (left / cfg.dur), 18, 9, left < 15 ? "#d94a3a" : "#1f8a8a", null);
-  txt(`${Math.ceil(left)} s`, 430, 35, 13, "#fff");
-  txt(`${G.score}`, 600, 30, 22, C.ink); txt(`goal ${cfg.goal}`, 600, 50, 11, "#6b6480");
+  rrect(330, 18, 200, 16, 8, "#d8ccb4", null);
+  rrect(330, 18, 200 * (left / cfg.dur), 16, 8, left < 15 ? "#d94a3a" : "#1f8a8a", null);
+  txt(`${Math.ceil(left)} s`, 430, 26, 12, "#fff");
+  txt(`${G.score}`, 612, 30, 22, C.ink); txt(`goal ${cfg.goal}`, 612, 50, 11, "#6b6480");
+  // how you are doing: the slider shows your pace toward the score goal (the tick is the goal);
+  // the three small stars light up for each goal you are meeting right now
+  const R = rating(), tx = 330, tw = 172, ty = 50;
+  rrect(tx, ty - 4, tw * 0.4, 8, 4, "#d94a3a", null); rrect(tx + tw * 0.4, ty - 4, tw * 0.267, 8, 0, "#e0a41c", null); rrect(tx + tw * 0.667, ty - 4, tw * 0.333, 8, 4, "#3fae6b", null);
+  rrect(tx + tw * 0.667 - 1, ty - 8, 3, 16, 1, C.ink, null);
+  const kx = tx + tw * R.pos; circ(kx, ty, 7, "#fff", C.ink, 2.5);
+  R.stars.forEach((on, i) => { const sx = 516 + i * 13; ctx.globalAlpha = on ? 1 : 0.35; poly(starPts(sx, ty, 6), on ? "#ffd23f" : "#cfc4ae", on ? "#7a5a12" : "#9a93a8", 1); ctx.globalAlpha = 1; });
   txt(`x${(1 + 0.25 * Math.min(G.combo, G.comboCap)).toFixed(2)}`, 690, 30, 20, G.combo ? "#1f8a8a" : "#9a93a8"); txt(`combo ${G.combo}`, 690, 50, 11, "#6b6480");
   // hands
   txt("hands", 772, 26, 11, "#6b6480");
-  if (cfg.career === "bar" && cfg.room === "bar") txt(`line ${G.line.length}/${LINE_MAX}  ·  walk-outs ${G.storms}/${STORM_LIMIT}`, 34, 55, 10, G.storms ? "#d94a3a" : "#6b6480", "left");
-  if (G.p.queue.length) txt(`plan ${G.p.queue.length}/${QUEUE_MAX}`, 430, 56, 10, "#1f8a8a");
+  const status = [cfg.career === "bar" && cfg.room === "bar" ? `line ${G.line.length}/${LINE_MAX}  ·  walk-outs ${G.storms}/${STORM_LIMIT}` : "", G.p.queue.length ? `plan ${G.p.queue.length}/${QUEUE_MAX}` : ""].filter(Boolean).join("  ·  ");
+  if (status) txt(status, 34, 55, 10, G.storms ? "#d94a3a" : "#6b6480", "left");
   for (let i = 0; i < carryMax(); i++) { rrect(752 + i * 30, 34, 26, 22, 6, "#f8f2e6", "#c9bca3", 1.5); if (G.p.hands[i]) icon(G.p.hands[i], 765 + i * 30, 45, 0.62); }
   // pause
   rrect(W - 64, 18, 40, 36, 10, "#1f8a8a", null); rrect(W - 52, 27, 5, 18, 2, "#fff", null); rrect(W - 41, 27, 5, 18, 2, "#fff", null);
@@ -1120,6 +1158,15 @@ function drawHUD() {
       txt(done ? "✔" : now ? "▶" : "·", 32, y, 13, done ? "#3fae6b" : now ? "#ffd23f" : "#9a93a8", "left");
       txt(st.text + (now && st.needs && !G.p.hands.includes(st.needs) ? " (part: case)" : ""), 48, y, 12, done ? "#9a93a8" : now ? "#fff" : "#c4ccd6", "left", now ? 700 : 500);
     });
+  }
+  if (G.ending) {
+    const lost = G.over === "storm", R = rating(true);
+    ctx.fillStyle = "rgba(14,20,36,0.55)"; ctx.fillRect(0, 0, W, H);
+    rrect(W / 2 - 230, H / 2 - 70, 460, 140, 18, lost ? "#a8332a" : "#14223a", "#c9a24a", 3);
+    txt(lost ? "SHIFT LOST" : "SHIFT OVER", W / 2, H / 2 - 32, 34, "#ffd23f");
+    txt(`Score ${G.score}  ·  goal ${cfg.goal}`, W / 2, H / 2 + 8, 18, "#fff");
+    R.stars.forEach((on, i) => poly(starPts(W / 2 - 30 + i * 30, H / 2 + 42, 11), on && !lost ? "#ffd23f" : "#4a5470", on && !lost ? "#7a5a12" : "#9fb4d0", 1.5));
+    return;
   }
   if (G.tip && G.t < G.tip.until) {
     ctx.font = '700 15px "Chakra Petch", system-ui, sans-serif';
@@ -1343,9 +1390,17 @@ function endShift() {
   pf.xp += xp;
   writeSave();
   const after = rankIdx(c), lvAfter = levelOf(pf.xp);
-  $("reTitle").textContent = lost ? `Shift ${cfg.n}: lost` : stars ? `Shift ${cfg.n} complete` : `Shift ${cfg.n}: rough one`;
+  $("reNum").textContent = `Shift ${cfg.n}: ${cfg.title}`;
+  $("reTitle").textContent = lost ? "Shift lost" : ["Rough shift", "Decent shift", "Good shift", "Outstanding shift!"][stars];
+  const pos = Math.max(0, Math.min(1, G.score / cfg.goal / 1.5)) * 100;
+  $("reScore").innerHTML = `<div class="meter" role="img" aria-label="Score ${G.score} against goal ${cfg.goal}"><div class="tick"><b>goal ${cfg.goal}</b></div><div class="val" style="left:${pos}%">${G.score}</div><div class="knob" style="left:${pos}%"></div></div>`;
+  const L = G.led, n = k => L.work[k]?.n || 0, satPct = Math.round(100 * r.sat);
+  const tiles = c === "bar"
+    ? [["Score", G.score, G.score >= cfg.goal ? "good" : ""], ["Drinks served", n("Serve")], ["Satisfaction", satPct + "%", r.sat >= cfg.sat ? "good" : "bad"], ["Walk-outs", G.storms + " / " + STORM_LIMIT, G.storms ? "bad" : "good"], ["Left angry", L.missed["Customer left"] || 0, (L.missed["Customer left"] || 0) ? "bad" : ""], ["Best combo", r.best], ["Tips", G.credits + " cr"]]
+    : [["Score", G.score, G.score >= cfg.goal ? "good" : ""], ["Jobs done", G.done], ["Missed", G.missed, G.missed ? "bad" : "good"], ["Satisfaction", satPct + "%", r.sat >= cfg.sat ? "good" : "bad"], ["Best combo", r.best], ...(cfg.repair ? [["Replicator 4", G.repaired ? "fixed" : "not fixed", G.repaired ? "good" : "bad"]] : [])];
+  $("reStats").innerHTML = tiles.map(([l, v, cls]) => `<div class="tile ${cls || ""}"><b>${v}</b><small>${l}</small></div>`).join("");
   $("reStars").innerHTML = "★".repeat(stars) + `<span style="color:#cfc4ae">${"★".repeat(3 - stars)}</span>`;
-  $("reGoals").innerHTML = goalsHTML(cfg, r) + `<p class="sub">Score ${r.score} · done ${G.done} · missed ${G.missed} · best combo ${r.best}${c === "bar" ? ` · tips ${G.credits} credits` : ""}</p>`;
+  $("reGoals").innerHTML = goalsHTML(cfg, r);
   const lo = lvlXP(lvAfter), hi = lvlXP(lvAfter + 1);
   $("reGoals").innerHTML += `<div class="rankrow"><b class="lvl">+${xp} XP</b><div class="xp"><i style="width:${Math.round(100 * (pf.xp - lo) / (hi - lo))}%"></i></div><small>Level ${lvAfter}</small></div>`;
   $("reMsg").textContent = (lvAfter > lvBefore ? `Level up! You are level ${lvAfter}: +${lvAfter - lvBefore} skill point${lvAfter - lvBefore > 1 ? "s" : ""} to spend in the shift list. ` : "")
@@ -1357,7 +1412,7 @@ function endShift() {
   resultSounds = () => { for (let i = 0; i < stars; i++) setTimeout(sfx.star, 200 + i * 220); if (lvAfter > lvBefore) setTimeout(sfx.level, 300 + stars * 220); };
   buildBreakdown(cfg, G.led, G.score, lost); lastLed = { led: G.led, score: G.score };
   G = null;
-  show("ovScore");
+  show("ovResult"); resultSounds();
 }
 $("bNext").onclick = () => brief(briefN + 1);
 
@@ -1384,7 +1439,8 @@ function buildBreakdown(cfg, L, total, lost) {
   h += `<p class="sub" style="margin:0">Goal ${cfg.goal}: ${total >= cfg.goal ? "reached" : `${cfg.goal - total} short`}.${lost ? ` The shift ended early: ${STORM_LIMIT} patrons stormed off from the line.` : ""}</p>`;
   $("scBody").innerHTML = h;
 }
-$("bScoreOk").onclick = () => { show("ovResult"); resultSounds(); };
+$("bScoreOk").onclick = () => show("ovResult");
+$("bBreak").onclick = () => show("ovScore");
 
 // ---------------------------------------------------------------- promotion ceremony
 let pendingPromo = null, promoAnim = null;
