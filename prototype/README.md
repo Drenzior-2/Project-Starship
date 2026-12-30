@@ -27,6 +27,12 @@ It is a throwaway test of the core loop, written before the engine is chosen (GD
 - Tips buy lounge upgrades: recipe cache (replicators 35% faster), comfy stools, serving tray.
 - How you are doing: under the timer, a rating slider shows your pace toward the score goal (red, amber, green; the black tick is the goal), and three small stars beside it light up for each goal you are meeting right now.
 - When the shift ends the room freezes under a "SHIFT OVER" (or "SHIFT LOST") banner with the score and stars, then one results screen: a verdict (rough, decent, good, outstanding), the score on the same slider against the goal, stat tiles (bartender: score, drinks served, satisfaction, walk-outs, left angry, best combo, tips; engineer: score, jobs done, missed, satisfaction, best combo, the repair), the three goals, XP and level. A "Score breakdown" button opens the detailed breakdown (points per kind of work, combo, perfect work, tips, skills, penalties, misses), whose rows always add up to the score.
+- **Sound**, all synthesised live with WebAudio (no sound files):
+  - Music: three original procedural loops: a calm menu theme, a lounge-jazz loop for the bar (electric piano, walking bass, brushes, vibes) and a pulsing synth loop for engineering. Both shift tracks speed up and tense up during Yellow and Red Alerts.
+  - Ambience: engine hum and the core's slow throb in engineering; a crowd murmur that grows with the number of customers, and the odd clinking glass, in the lounge.
+  - Effects for every event: footsteps, sparks, leaks hissing, a comm chirp, glitches, the door, order pads, clinks and coins for tips, grumbles and a door slam for walk-outs, stamps, APPROVED and DEMERIT, klaxons on Red Alert, a bell at the end of a shift, star chimes and a brass fanfare for promotions. The replicator shimmer lasts as long as the beam, and the "done" chime climbs a semitone with every step of your combo.
+  - The Sound panel (title and pause screens) has Music, Effects and Ambience sliders and a mute switch, remembered in the browser; M mutes at any time. Music and ambience dip while paused, and sound stops when the tab is hidden.
+  - Levels were checked by rendering every sound offline: nothing clips, music peaks around 0.25 to 0.36, effects 0.1 to 0.37, ambience below both. Not yet heard on real speakers.
 - Progress is saved in the browser (localStorage).
 
 ## Controls
@@ -39,4 +45,4 @@ A bot that reacts instantly played every shift. It got 3 stars on early shifts a
 
 ## Not in it yet
 
-Other races as playable, sound beyond simple beeps, the real art.
+Other races as playable, the real art, recorded or composed audio (the prototype synthesises everything).

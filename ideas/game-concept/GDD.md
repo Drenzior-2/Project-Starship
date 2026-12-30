@@ -324,6 +324,7 @@ standoff, or catering the peace talks.
 - **Retro-future palette:** warm oranges, teals, soft beige panels and round-cornered consoles,
   chunky blinking buttons. Our own shapes and icons, no franchise look-alikes.
 - **Music:** hopeful orchestral-synth themes; a lounge jazz track; tense alert loops.
+  The prototype has synthesised stand-ins (2026-12-29): a calm menu theme, a lounge-jazz loop, a synth loop for engineering that speeds up on alerts, room ambience and effects for every event, with Music, Effects and Ambience volume controls.
 - **The ship's emblem:** the Concord's mark is a ring of five stars around a compass needle
   (draft).
 
