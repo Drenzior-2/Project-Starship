@@ -26,6 +26,8 @@ p{margin:0 0 10px}
 button{font:700 17px "Chakra Petch",system-ui,sans-serif;min-height:46px;padding:8px 18px;border-radius:12px;border:0;background:var(--teal);color:#fff;cursor:pointer}
 button:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 button.alt{background:#d8ccb4;color:var(--ink)}
+button.danger{background:transparent;color:#b8392b;box-shadow:inset 0 0 0 2px #b8392b}
+button.danger.solid{background:#b8392b;color:#fff;box-shadow:none}
 button:disabled{opacity:.45;cursor:default}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
 .pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;margin:10px 0 6px}
@@ -101,7 +103,7 @@ button:disabled{opacity:.45;cursor:default}
   <span class="badge">Prototype</span>
   <h1>Deck Shift</h1>
   <p class="sub">Life aboard the Kestrel-class explorer <i>Wayfarer</i>. Fix the ship as an engineering ensign, or run the observation lounge bar. One shift at a time.</p>
-  <div class="row"><button id="bNew">New life</button><button id="bCont" class="alt">Continue</button><button id="bSoundT" class="alt">Sound</button></div>
+  <div class="row"><button id="bNew">New life</button><button id="bCont" class="alt">Continue</button><button id="bSoundT" class="alt">Sound</button><button id="bWipeT" class="danger">Delete progress</button></div>
   <p class="note">Tap or click a station to walk there and use it. Tap several to queue them up. Works with mouse or touch.</p>
 </div></div>
 
@@ -121,6 +123,7 @@ button:disabled{opacity:.45;cursor:default}
   <div class="shifts" id="hubShifts"></div>
   <div id="hubSkills"></div>
   <div id="hubUpg"></div>
+  <div class="row" style="margin-top:18px"><button id="bWipeH" class="danger">Delete progress</button></div>
 </div></div>
 
 <div class="ov" id="ovBrief"><div class="card" style="max-width:560px">
@@ -157,6 +160,12 @@ button:disabled{opacity:.45;cursor:default}
   <label class="snd" for="vAmb"><span>Ambience</span><input type="range" id="vAmb" min="0" max="100"></label>
   <label class="snd" for="vMute"><span>Mute everything</span><input type="checkbox" id="vMute"></label>
   <div class="row"><button id="bSoundBack">Back</button></div>
+</div></div>
+
+<div class="ov" id="ovWipe"><div class="card" style="max-width:480px">
+  <h2>Delete all progress?</h2>
+  <p>This wipes every star, rank, skill point, credit and lounge upgrade, and the mission, for both careers, and takes you back to the start. Your sound settings are kept. It cannot be undone.</p>
+  <div class="row"><button id="bWipeYes" class="danger solid">Delete everything</button><button id="bWipeNo" class="alt">Keep my progress</button></div>
 </div></div>
 
 <div class="ov" id="ovPause"><div class="card" style="max-width:420px">
@@ -1905,12 +1914,24 @@ $("bRetry").onclick = () => brief(briefN);
 $("bHub").onclick = hub;
 
 $("bNew").onclick = openCreate;
+// delete progress: for testing and fresh starts; asks first, keeps the sound settings
+let wipeBack = "ovTitle";
+const openWipe = from => { wipeBack = from; show("ovWipe"); };
+$("bWipeT").onclick = () => openWipe("ovTitle");
+$("bWipeH").onclick = () => openWipe("ovHub");
+$("bWipeNo").onclick = () => wipeBack === "ovHub" ? hub() : show("ovTitle");
+$("bWipeYes").onclick = () => {
+  try { localStorage.removeItem(KEY); } catch (e) {}
+  save = null; pick = { race: "human", career: "eng" };
+  $("bCont").disabled = true; $("bWipeT").disabled = true;
+  show("ovTitle"); sfx.slam();
+};
 $("bCont").onclick = () => hub();
 $("bCreateBack").onclick = () => show("ovTitle");
 $("bLife").onclick = openCreate;
 $("bCreate").onclick = () => {
   if (!save) save = blankSave();
-  save.race = pick.race; save.career = pick.career; writeSave(); hub();
+  save.race = pick.race; save.career = pick.career; writeSave(); $("bCont").disabled = false; $("bWipeT").disabled = false; hub();
 };
 
 // ================================================================ loop
@@ -1923,7 +1944,7 @@ function frame(now) {
 
 function start(data) {
   loadSave(data);
-  $("bCont").disabled = !save;
+  $("bCont").disabled = !save; $("bWipeT").disabled = !save;
   fit(); requestAnimationFrame(frame);
 }
 window.claude?.hot?.snapshot?.(() => ({ save }));

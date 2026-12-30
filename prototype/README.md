@@ -35,7 +35,7 @@ It is a throwaway test of the core loop, written before the engine is chosen (GD
   - The Sound panel (title and pause screens) has Music, Effects and Ambience sliders and a mute switch, remembered in the browser; M mutes at any time. Music and ambience dip while paused, and sound stops when the tab is hidden.
   - Levels were checked by rendering every sound offline: nothing clips, music peaks around 0.25 to 0.36, effects 0.1 to 0.37, ambience below both. Not yet heard on real speakers.
 - Humans and Space Elves have two hands: carrying more than two things (tray, Grip, tool belt) means juggling them in a cascade above the hands; the hands box in the top bar still lists every item. A race with more hands (the future three-armed race) would hold them instead.
-- Progress is saved in the browser (localStorage).
+- Progress is saved in the browser (localStorage). "Delete progress" (title screen and shift list) asks first, then wipes stars, ranks, skills, credits, upgrades and the mission for both careers; sound settings are kept.
 
 ## Controls
 
