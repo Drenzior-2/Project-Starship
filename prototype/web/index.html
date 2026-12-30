@@ -251,7 +251,32 @@ const REPS = [1, 2, 2, 3, 3, 3, 4, 4, 4, 4];
 const BAR_PATIENCE = 1.15;          // seated customers wait 15% longer (bar eased)
 const DRINK_TIME = 3.5;            // seconds a seated customer spends on their drink
 const LINE_MAX = 4, LINE_RATE = 0.5, STORM_LIMIT = 2;
-const LINE_SPOTS = [[9.4, 5.9], [9.4, 7.0], [8.3, 7.6], [7.2, 7.6]];
+const LINE_SPOTS = [[9.45, 5.85], [9.45, 6.85], [9.45, 7.75], [8.45, 7.8]];
+// parties: 1, 2 or 4 customers sit at the smallest free table that fits; a party orders on one ticket and
+// its drinks come on one tray (one hand); its empties come back as one stack
+const TABLE_R = { 1: 0.42, 2: 0.55, 4: 0.78 };
+const GROUP_OFF = [[0, 0], [-0.3, 0.18], [0.22, 0.28], [-0.12, 0.5]];
+const nOf = c => c.n || 1, drinksOf = c => c.drinks || [c.drink];
+const orderKey = c => "ord:" + drinksOf(c).join("+");
+const serveItem = c => nOf(c) === 1 ? drinksOf(c)[0] : "tray:" + drinksOf(c).join("+");
+const itemOfOrder = o => o.includes("+") ? "tray:" + o : o;
+const trayParts = it => it.slice(5).split("+");
+const itemTime = it => it.startsWith("tray:") ? Math.max(...trayParts(it).map(d => REP_TIME[d])) + 0.25 * (trayParts(it).length - 1) : REP_TIME[it];
+const glassItem = n => n > 1 ? "glasses:" + n : "glass";
+const glassCount = h => h === "glass" ? 1 : h.startsWith("glasses:") ? +h.slice(8) : 0;
+const isDrink = h => (REP_TIME[h] && h !== "glass") || h.startsWith("tray:");
+const itemName = h => ITEM_NAME[h] || (h.startsWith("tray:") ? "their tray of drinks" : h);
+function groupSize(cfg) {              // shifts 1-3: singles and pairs; parties of four from shift 4, more often later
+  const k = cfg.k, r = Math.random();
+  if (k <= 3) return r < 0.6 ? 1 : 2;
+  const p4 = Math.min(0.2, 0.06 + 0.03 * (k - 4));
+  return r < p4 ? 4 : r < p4 + 0.42 ? 2 : 1;
+}
+function mkTable(id, x, y, size) {
+  const r = TABLE_R[size], o = r + 0.32;
+  const seats = { 1: [[x, y + o]], 2: [[x - o, y], [x, y + o]], 4: [[x - o, y], [x, y + o], [x, y - o], [x - o * 0.72, y + o * 0.72]] }[size];
+  return { id, name: `Table for ${size}`, kind: "table", a: [x, y], use: [x + r + 0.35, y], seat: seats[0], seats, size, art: "table", r };
+}
 
 // [title, briefing, task kinds, alerts, first event, tip shown when it happens]
 const SHIFTS = {
@@ -309,7 +334,7 @@ function shiftCfg(career, nn) {    // nn = 1..10, or 11..13 for the mission
   const [title, brief, kinds, alerts, first, tip, room, inspect] = shiftRow(career, nn);
   const n = isMission(nn) ? nn - 5 : nn;     // mission shifts are tuned like shifts 6-8
   const dur = 75 + 5 * n;
-  const goal = career === "eng" ? 450 + 110 * n : Math.round((500 + 120 * n) * 0.9 / 10) * 10;   // bar goals eased 10%
+  const goal = career === "eng" ? 450 + 110 * n : Math.round((500 + 120 * n) * 0.9 * 1.6 / 10) * 10;   // bar goals: eased 10%, then raised 60% for parties
   const lounge = room === "lounge";
   return { career, n: nn, k: n, mission: isMission(nn), inspect: inspect || null, title, brief, kinds, alerts, first, tip, room: room || (career === "eng" ? "eng" : "bar"), repair: lounge ? "r4" : null, dur,
            goal: lounge ? goal + 1500 : goal, comboGoal: 4 + Math.floor(n / 2), sat: 0.85,
@@ -583,10 +608,7 @@ function loungeEngRoom() {        // the lounge, seen by an engineer: comm panel
 function barRoom() {
   return [
     ...[1.6, 3.7, 5.8, 7.9].map((x, i) => ({ id: "r" + (i + 1), name: "Replicator " + (i + 1), kind: "rep", wall: "n", a: [x, 0], use: [x, 1.0], art: "rep" })),
-    { id: "t1", name: "Table", kind: "table", a: [3.2, 3.6], use: [4.15, 3.6], seat: [3.0, 4.4], art: "table", r: 0.6 },
-    { id: "t2", name: "Table", kind: "table", a: [6.6, 3.6], use: [7.55, 3.6], seat: [6.4, 4.4], art: "table", r: 0.6 },
-    { id: "t3", name: "Table", kind: "table", a: [3.2, 6.4], use: [4.15, 6.4], seat: [3.0, 7.2], art: "table", r: 0.6 },
-    { id: "t4", name: "Table", kind: "table", a: [6.6, 6.4], use: [7.55, 6.4], seat: [6.4, 7.2], art: "table", r: 0.6 },
+    mkTable("t1", 3.2, 3.5, 2), mkTable("t2", 6.6, 3.5, 4), mkTable("t3", 3.2, 6.4, 1), mkTable("t4", 6.6, 6.4, 2),
   ];
 }
 
@@ -609,7 +631,7 @@ function startShift(career, n) {
     score: 0, combo: 0, bestCombo: 0, done: 0, missed: 0, credits: 0, alert: null, alertsDone: [], shake: 0,
     tables: {}, line: [], storms: 0, over: null,
   };
-  for (const s of stations) if (s.kind === "table") G.tables[s.id] = { cust: null, dirty: false };
+  for (const s of stations) if (s.kind === "table") G.tables[s.id] = { cust: null, dirty: 0, size: s.size };
   if (career === "bar") {
     const on = isMission(n) ? 4 : REPS[n - 1];
     G.reps = {}; [1, 2, 3, 4].forEach(i => G.reps["r" + i] = { state: i <= on ? "idle" : "off", item: null, t: 0, time: 1 });
@@ -621,7 +643,7 @@ function startShift(career, n) {
     G.fix = null; G.repMul = 1; G.step = 0; G.repaired = false;
     addRepairStep();
     for (const [tid, race, drink] of [["t1", "kett", "ale"], ["t4", "elf", "wine"]]) {
-      const seat = G.st[tid].seat, c = { id: uid++, race, table: tid, x: seat[0], y: seat[1], state: "lounge", drink, t: Math.random() * 9, mood: 1 };
+      const seat = G.st[tid].seat, c = { id: uid++, race, n: 1, drinks: [drink], table: tid, x: seat[0], y: seat[1], state: "lounge", drink, t: Math.random() * 9, mood: 1 };
       G.custs.push(c); G.tables[tid].cust = c;
     }
   }
@@ -669,7 +691,7 @@ function addRepairStep() {
   G.tasks.push({ id: uid++, st: G.cfg.repair, icon: st.icon, needs: st.needs, work: st.work, pat: Infinity, patMax: Infinity, pts: st.pts, label: st.text, repair: true });
 }
 
-const freeTables = () => Object.entries(G.tables).filter(([, tb]) => !tb.cust && !tb.dirty).map(([id]) => id);
+const freeTables = (n = 1) => Object.entries(G.tables).filter(([, tb]) => !tb.cust && !tb.dirty && tb.size >= n).sort((a, b) => a[1].size - b[1].size).map(([id]) => id);
 // checkpoints the inspector can visit, and whether one is a mess right now
 function checkpoints() {
   if (G.cfg.career === "eng") return ["jA", "jB", "comm", "c1", "c2", "jC", "core", ...(G.st.feed ? ["feed"] : [])];
@@ -723,16 +745,20 @@ function updateInspector(dt) {
 }
 
 function spawnCust(force) {
-  const free = freeTables(), queue = G.line.length > 0 || !free.length;
+  const n = force ? 1 : groupSize(G.cfg);
+  const free = freeTables(n), queue = G.line.length > 0 || !free.length;
   if (queue && G.line.length >= LINE_MAX) return null;
-  const tid = queue ? null : free[Math.floor(Math.random() * free.length)];
+  const tid = queue ? null : free[0];
   const kinds = G.cfg.kinds, race = force || kinds[Math.floor(Math.random() * kinds.length)];
   const cocktailsOn = kinds.includes("varn");
-  let drinks = CUST[race].drinks.filter(d => d !== "cocktail" || cocktailsOn || race === "varn");
-  if (!drinks.length) drinks = ["ale"];
-  const c = { id: uid++, race, table: tid, x: 9.6, y: 4.9, state: queue ? "line" : "walk", drink: drinks[Math.floor(Math.random() * drinks.length)], t: 0, mood: 0 };
+  let menu = CUST[race].drinks.filter(d => d !== "cocktail" || cocktailsOn || race === "varn");
+  if (!menu.length) menu = ["ale"];
+  const drinks = Array.from({ length: n }, () => menu[Math.floor(Math.random() * menu.length)]);
+  const c = { id: uid++, race, n, drinks, table: tid, x: 9.6, y: 4.9, state: queue ? "line" : "walk", drink: drinks[0], t: 0, mood: 0 };
+  if (n === 2 && !G.seen2 && G.cfg.k <= 2) { G.seen2 = true; G.tip = { text: "A pair! One ticket for both, and their drinks come on one tray.", until: G.t + 9, icon: null }; }
+  if (n === 4 && !G.seen4) { G.seen4 = true; G.tip = { text: "A party of four! They need the big table; their round comes on one tray.", until: G.t + 9, icon: null }; }
   G.custs.push(c); sfx.door();
-  if (queue) { c.pat = c.patMax = CUST[race].pat * BAR_PATIENCE * (save.upg.stools ? 1.25 : 1) * G.patMul; G.line.push(c); }
+  if (queue) { c.pat = c.patMax = CUST[race].pat * BAR_PATIENCE * (save.upg.stools ? 1.25 : 1) * G.patMul * (1 + 0.25 * (n - 1)); G.line.push(c); }   // bigger parties wait longer
   else G.tables[tid].cust = c;
   if (force) G.introCust = c.id;
   return c;
@@ -741,7 +767,8 @@ function spawnCust(force) {
 function addOrder(c) {
   const def = CUST[c.race];
   const pat = def.pat * BAR_PATIENCE * (save.upg.stools ? 1.25 : 1) * G.patMul * (G.introCust === c.id ? 1.5 : 1);
-  G.tasks.push({ id: uid++, st: c.table, icon: "order", needs: null, work: 0.4, pat: pat * 0.8, patMax: pat * 0.8, pts: 15, cust: c.id, label: "Take order" });
+  const n = nOf(c);
+  G.tasks.push({ id: uid++, st: c.table, icon: "order", needs: null, work: 0.4 + 0.15 * (n - 1), pat: pat * 0.8, patMax: pat * 0.8, pts: 15 + 10 * (n - 1), cust: c.id, label: "Take order", n });
   sfx.task();
 }
 
@@ -789,7 +816,7 @@ function arrive() {
   const full = p.hands.length >= carryMax();
   if (task) {
     if (task.label === "Take order" && full) { toast("Hands full", ...s.use, "#d94a3a"); return nextAction(); }
-    if (task.needs && !p.hands.includes(task.needs)) { toast(`Needs ${ITEM_NAME[task.needs]}`, ...s.use, "#d94a3a"); sfx.miss(); return nextAction(); }
+    if (task.needs && !p.hands.includes(task.needs)) { toast(`Needs ${itemName(task.needs)}`, ...s.use, "#d94a3a"); sfx.miss(); return nextAction(); }
     return startWork(task.work, () => completeTask(task), s);
   }
   if (s.kind === "source") {
@@ -808,7 +835,7 @@ function arrive() {
     const tb = G.tables[id];
     if (tb.dirty) {
       if (full) { toast("Hands full", ...s.use, "#d94a3a"); return nextAction(); }
-      return startWork(0.3, () => { tb.dirty = false; p.hands.push("glass"); sfx.clink(); }, s);
+      return startWork(0.3, () => { const n = tb.dirty; tb.dirty = 0; p.hands.push(glassItem(n)); sfx.clink(); }, s);
     }
     const c = tb.cust;
     // still drinking: wait for the glass, then take it
@@ -816,7 +843,7 @@ function arrive() {
       if (full) { toast("Hands full", ...s.use, "#d94a3a"); return nextAction(); }
       p.work = { t: 0, time: Math.max(0.1, DRINK_TIME - c.t), wait: true, item: "glass", st: id,
         until: () => tb.dirty || tb.cust !== c,
-        fn: () => { if (tb.dirty && p.hands.length < carryMax()) { tb.dirty = false; p.hands.push("glass"); sfx.clink(); } } };
+        fn: () => { if (tb.dirty && p.hands.length < carryMax()) { const n = tb.dirty; tb.dirty = 0; p.hands.push(glassItem(n)); sfx.clink(); } } };
       return;
     }
     // just sat down or still deciding: wait for the order, then take it
@@ -852,8 +879,8 @@ function useRep(id, s) {
   if (r.state === "make") return waitThen(collect);
   if (r.state === "clear") return waitThen(() => useRep(id, s));
   // orders first, then empty glasses, then drinks nobody is waiting for
-  const unwanted = h => REP_TIME[h] && h !== "glass" && !G.tasks.some(t => t.needs === h);
-  const disposable = h => h === "glass" || unwanted(h);
+  const unwanted = h => isDrink(h) && !G.tasks.some(t => t.needs === h);
+  const disposable = h => glassCount(h) > 0 || unwanted(h);
   if (!p.hands.some(h => h.startsWith("ord:") || disposable(h))) { toast("Bring an order or an empty glass", ...s.use, "#6b6480"); return nextAction(); }
   startWork(0.3, () => {
     const orders = p.hands.filter(h => h.startsWith("ord:"));
@@ -863,15 +890,15 @@ function useRep(id, s) {
       // glasses and unwanted drinks you carry are beamed away in the same go
       const gone = p.hands.filter(disposable); p.hands = p.hands.filter(h => !disposable(h));
       r.out = gone; r.outTime = REP_TIME.glass * G.repMul;
-      if (gone.length) { sfx.beam(REP_TIME.glass * G.repMul, true); const gl = gone.filter(h => h === "glass").length; if (gl) addScore(10 * gl, s, false, 1, "Glasses beamed away", gl); }
-      r.items = orders.map(h => h.slice(4)); r.item = r.items[0]; r.state = "make";
-      r.time = Math.max(...r.items.map(d => REP_TIME[d])) * G.repMul; sfx.beam(r.time, false);
+      if (gone.length) { sfx.beam(REP_TIME.glass * G.repMul, true); const gl = gone.reduce((a, h) => a + glassCount(h), 0); if (gl) addScore(10 * gl, s, false, 1, "Glasses beamed away", gl); }
+      r.items = orders.map(h => itemOfOrder(h.slice(4))); r.item = r.items[0]; r.state = "make";
+      r.time = Math.max(...r.items.map(itemTime)) * G.repMul; sfx.beam(r.time, false);
       waitThen(collect);
     } else {                             // one command beams away every glass and unwanted drink you carry
       const gone = p.hands.filter(disposable);
       p.hands = p.hands.filter(h => !disposable(h));
       r.state = "clear"; r.item = gone[0]; r.items = gone; r.time = REP_TIME.glass * G.repMul; sfx.beam(r.time, true);
-      const glasses = gone.filter(h => h === "glass").length;
+      const glasses = gone.reduce((a, h) => a + glassCount(h), 0);
       if (glasses) addScore(10 * glasses, s, false, 1, "Glasses beamed away", glasses);
     }
   }, s);
@@ -908,9 +935,9 @@ function completeTask(task) {
   if (task.label === "Take order") {
     const c = G.custs.find(c => c.id === task.cust);
     if (c) {
-      p.hands.push("ord:" + c.drink);
-      const def = CUST[c.race], pat = def.pat * BAR_PATIENCE * (save.upg.stools ? 1.25 : 1) * G.patMul * (G.introCust === c.id ? 1.5 : 1);
-      G.tasks.push({ id: uid++, st: c.table, icon: c.drink, needs: c.drink, work: 0.5, pat, patMax: pat, pts: 50, cust: c.id, label: "Serve" });
+      p.hands.push(orderKey(c));
+      const def = CUST[c.race], pat = def.pat * BAR_PATIENCE * (save.upg.stools ? 1.25 : 1) * G.patMul * (G.introCust === c.id ? 1.5 : 1), n = nOf(c);
+      G.tasks.push({ id: uid++, st: c.table, icon: serveItem(c), needs: serveItem(c), work: 0.5 + 0.1 * (n - 1), pat, patMax: pat, pts: 50 * n, cust: c.id, label: "Serve", n });
     }
   }
   G.tasks = G.tasks.filter(t => t !== task);
@@ -930,7 +957,7 @@ function completeTask(task) {
       if (CUST[c.race].stamp) { c.needStamp = true; G.tasks.push({ id: uid++, st: c.table, icon: "stamp", needs: null, work: 0.6, pat: 9 * G.patMul, patMax: 9 * G.patMul, pts: 25, cust: c.id, label: "Stamp" }); }
     } else if (c && task.label === "Stamp") { c.needStamp = false; c.t = 0; }
   }
-  const got = addScore(task.pts, s, perfectOK, extra, task.repair ? "Repair steps" : task.label);
+  const got = addScore(task.pts, s, perfectOK, extra, task.repair ? "Repair steps" : task.label, task.label === "Serve" ? task.n || 1 : 1);
   if (task.label === "Take order") sfx.paper();
   else if (task.label === "Serve") { sfx.clink(0.06); if (extra > 1.1) setTimeout(sfx.coins, 150); }
   else if (task.label === "Stamp") sfx.stamp();
@@ -951,7 +978,7 @@ function missTask(task) {
     const c = G.custs.find(c => c.id === task.cust);
     if (c) {
       if (task.label === "Stamp") { toast("Unstamped! Complaint", ...s.a, "#d94a3a"); penalty(20, "Unstamped drink"); c.needStamp = false; c.t = 99; }
-      else { if (task.label === "Serve") { const k = G.p.hands.indexOf("ord:" + c.drink); if (k >= 0) G.p.hands.splice(k, 1); }
+      else { if (task.label === "Serve") { const k = G.p.hands.indexOf(orderKey(c)); if (k >= 0) G.p.hands.splice(k, 1); }
              c.state = "leave"; c.mood = -1; setTimeout(sfx.grumble, 120); toast("Left angry", ...s.a, "#d94a3a"); G.tables[c.table].cust = null; c.table = null;
              if (CUST[c.race].critic) { penalty(40, "Critic walked out"); toast("Bad review! -40", ...s.a, "#d94a3a", 22); } }
     }
@@ -996,9 +1023,12 @@ function update(dt) {
   const drain = G.alert?.kind === "red" && cfg.career === "bar" ? 1.4 : 1;
   for (const t of [...G.tasks]) { if (t.born === undefined) t.born = G.t; t.pat -= dt * drain; if (t.pat <= 0) missTask(t); }
   // the waiting line: the first patron takes a free table; patience drains at half speed
-  while (G.line.length && freeTables().length) {
-    const c = G.line.shift(), free = freeTables(), tid = free[Math.floor(Math.random() * free.length)];
-    c.table = tid; c.state = "walk"; c.t = 0; G.tables[tid].cust = c;
+  for (let moved = true; moved;) {
+    moved = false;
+    for (const c of G.line) {
+      const free = freeTables(nOf(c));
+      if (free.length) { G.line = G.line.filter(x => x !== c); c.table = free[0]; c.state = "walk"; c.t = 0; G.tables[c.table].cust = c; moved = true; break; }
+    }
   }
   for (const c of [...G.line]) {
     c.pat -= dt * LINE_RATE * drain;
@@ -1028,7 +1058,7 @@ function update(dt) {
         else c.gone = true; }
     } else if (c.state === "decide" && c.t >= CUST[c.race].decide) { c.state = "wait"; addOrder(c); }
     else if (c.state === "drink" && !c.needStamp && c.t >= DRINK_TIME) {
-      c.state = "leave"; G.tables[c.table].dirty = true; G.tables[c.table].cust = null; c.table = null;
+      c.state = "leave"; G.tables[c.table].dirty = nOf(c); G.tables[c.table].cust = null; c.table = null;
     }
   }
   G.custs = G.custs.filter(c => !c.gone);
@@ -1151,9 +1181,23 @@ function drawRoom() {
 
 // ---------------------------------------------------------------- icons
 function icon(kind, x, y, s = 1) {
-  if (kind.startsWith("ord:")) {       // a ticket with the drink on it
+  if (kind.startsWith("ord:")) {       // a ticket with the drink on it (a party's ticket shows how many)
+    const parts = kind.slice(4).split("+");
     ctx.save(); ctx.translate(x, y); ctx.scale(s, s); rrect(-10, -12, 20, 24, 3, "#f4f4f0"); rrect(-10, -12, 20, 5, 2, "#1f8a8a", null); ctx.restore();
-    return icon(kind.slice(4), x, y + 3 * s, s * 0.62);
+    icon(parts[0], x, y + 3 * s, s * 0.62);
+    if (parts.length > 1) { circ(x + 10 * s, y - 10 * s, 7 * s, "#1f8a8a", "#fff", 1.5 * s); txt("×" + parts.length, x + 10 * s, y - 9.5 * s, 8 * s, "#fff"); }
+    return;
+  }
+  if (kind.startsWith("tray:")) {       // a party's round on one tray
+    const parts = trayParts(kind), n = parts.length;
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ell(0, 9, 17, 5, "#9aa3ad"); ctx.restore();
+    parts.forEach((d, i) => icon(d, x + (i - (n - 1) / 2) * 8.5 * s, y - (i % 2) * 2 * s, s * 0.5));
+    return;
+  }
+  if (kind.startsWith("glasses:")) {    // a stack of empties
+    const n = +kind.slice(8);
+    for (let i = 0; i < Math.min(n, 4); i++) icon("glass", x + (i - (Math.min(n, 4) - 1) / 2) * 6 * s, y - (i % 2) * 2 * s, s * 0.7);
+    return;
   }
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
   switch (kind) {
@@ -1319,11 +1363,12 @@ function drawStation(s) {
       }
       break; }
     case "table": {
-      const tb = G.tables[s.id];
-      ell(p.x, p.y, 30, 14, "#00000022", null);
+      const tb = G.tables[s.id], k = s.r / 0.6;
+      ell(p.x, p.y, 30 * k, 14 * k, "#00000022", null);
       rrect(p.x - 4, p.y - 30, 8, 30, 3, "#5a4636");
-      ell(p.x, p.y - 30, 34, 16, "#a8774f");
-      if (tb.dirty) icon("glass", p.x + 6, p.y - 40, 0.8);
+      ell(p.x, p.y - 30, 34 * k, 16 * k, "#a8774f");
+      if (s.size > 1) { for (let i = 0; i < s.size; i++) circ(p.x + (i - (s.size - 1) / 2) * 7, p.y - 30 + 9 * k, 1.6, "#7a5236", null); }
+      for (let i = 0; i < Math.min(tb.dirty, 4); i++) icon("glass", p.x + (i - (Math.min(tb.dirty, 4) - 1) / 2) * 12 * k, p.y - 40, 0.75);
       break; }
   }
 }
@@ -1481,10 +1526,14 @@ function render() {
   // depth-sorted things
   const things = [];
   for (const s of G.stations) things.push({ d: s.wall ? -10 + (s.a[0] + s.a[1]) * 0.01 : s.a[0] + s.a[1], f: () => drawStation(s) });
-  for (const c of G.custs) things.push({ d: c.x + c.y + 0.1, f: () => {
-    const p = iso(c.x, c.y), sit = ["decide", "wait", "drink"].includes(c.state);
-    figure(c.race, p.x, p.y, c.mood < 0 ? "#8a5a5a" : "#6b7a8a", c.mood > 0 ? "#ffd23f" : "#c4ccd6", { bob: c.t * 9, face: c.state === "leave" || c.state === "walk" ? (c.x < (c.table ? G.st[c.table].seat[0] : 9.6) ? 1 : -1) : 1 });
-    if (c.state === "drink" && !c.needStamp) icon(c.drink, p.x + 14, p.y - 40, 0.55);
+  for (const c of G.custs) for (let m = 0; m < nOf(c); m++) {
+    const seated = c.table && ["decide", "wait", "drink", "lounge"].includes(c.state);
+    const pos = seated ? G.st[c.table].seats[m] : [c.x + GROUP_OFF[m][0], c.y + GROUP_OFF[m][1]];
+    things.push({ d: pos[0] + pos[1] + 0.1, f: () => {
+    const p = iso(...pos);
+    figure(c.race, p.x, p.y, c.mood < 0 ? "#8a5a5a" : "#6b7a8a", c.mood > 0 ? "#ffd23f" : "#c4ccd6", { bob: c.t * 9 + m, face: c.state === "leave" || c.state === "walk" ? (c.x < (c.table ? G.st[c.table].seat[0] : 9.6) ? 1 : -1) : (m % 2 ? -1 : 1) });
+    if (c.state === "drink" && !c.needStamp) icon(drinksOf(c)[m], p.x + 14, p.y - 40, 0.55);
+    if (m > 0) return;
     if (c.state === "line") {
       const f = Math.max(0, c.pat / c.patMax), col = f > 0.5 ? "#3fae6b" : f > 0.25 ? "#e0a41c" : "#d94a3a", wob = f < 0.25 ? Math.sin(G.t * 30) * 1.5 : 0;
       circ(p.x + wob, p.y - 78, 12, "#fff");
@@ -1492,7 +1541,8 @@ function render() {
       txt(f < 0.25 ? "!" : "…", p.x + wob, p.y - 78, f < 0.25 ? 15 : 13, f < 0.25 ? "#d94a3a" : "#56606e");
     }
     if (c.storm) txt("#@!", p.x, p.y - 74, 13, "#d94a3a");
-  } });
+    if (c.state === "line" && nOf(c) > 1) txt("party of " + nOf(c), p.x, p.y - 98, 10, "#56606e");
+  } }); }
   if (G.fix) {
     const u = G.st[G.fix].use;
     things.push({ d: u[0] + u[1] - 0.2, f: () => {
@@ -1713,7 +1763,7 @@ function brief(n) {
   briefN = n; const cfg = shiftCfg(save.career, n);
   $("brNum").textContent = cfg.mission ? `${MISSION.title}: part ${n - 10} of 3` : `Shift ${n} of 10`;
   $("brTitle").textContent = cfg.title; $("brText").textContent = cfg.brief;
-  if (save.career === "bar") $("brText").textContent += ` (Replicators working: ${isMission(n) ? 4 : REPS[n - 1]} of 4.) When every table is taken, new patrons wait in line by the door; they are patient, but ${STORM_LIMIT} walk-outs end the shift.`;
+  if (save.career === "bar") $("brText").textContent += ` (Replicators working: ${isMission(n) ? 4 : REPS[n - 1]} of 4.) Patrons come alone or in pairs${shiftCfg("bar", n).k >= 4 ? ", and now in parties of four" : ""}; a party takes the smallest free table that fits, orders on one ticket and gets its drinks on one tray. When no table fits, they wait in line by the door; they are patient, but ${STORM_LIMIT} walk-outs end the shift.`;
   $("brGoals").innerHTML = goalsHTML(cfg);
   show("ovBrief");
 }
