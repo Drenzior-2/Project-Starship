@@ -184,8 +184,8 @@ const OX = W / 2 - (GW - GH) * TW / 4, OY = 180;
 const iso = (gx, gy) => ({ x: OX + (gx - gy) * TW / 2, y: OY + (gx + gy) * TH / 2 });
 
 const RACES = {
-  human: { name: "Human", perk: "Balanced: normal speed. Perfect work (done with more than half the time left) scores +25%.", speed: 1, work: 1, perfect: 0.25 },
-  elf: { name: "Space Elf", perk: "Slow and graceful: moves and works slower, but perfect work scores double.", speed: 0.72, work: 1.2, perfect: 1.0 },
+  human: { name: "Human", perk: "Balanced: normal speed. Perfect work (done with more than half the time left) scores +25%.", speed: 1, work: 1, perfect: 0.25, hands: 2 },
+  elf: { name: "Space Elf", perk: "Slow and graceful: moves and works slower, but perfect work scores double.", speed: 0.72, work: 1.2, perfect: 1.0, hands: 2 },
 };
 const CAREERS = {
   eng: { name: "Engineering Ensign", short: "Engineering", perk: "Keep the Wayfarer running: power spikes, bridge calls, leaks and a warm core.",
@@ -1373,6 +1373,21 @@ function figure(race, x, y, tunic, stripe, opts = {}) {
   ctx.restore();
 }
 
+// ---------------------------------------------------------------- what the player carries
+// Up to one item per hand is simply held up. Carry more than you have hands (a tray, Grip or the tool belt)
+// and the items are juggled in a cascade above the hands; the hands box in the HUD still lists them all.
+function drawHeld(items, x, y, hands, face) {
+  if (items.length <= hands) { items.forEach((h, i) => icon(h, x - 14 + i * 14, y - 76, 0.5)); return; }
+  const n = items.length, T = 0.32, hx = 13, hy = y - 40, top = 30 + 4 * n;
+  items.forEach((h, i) => {
+    const ph = ((G.t / (T * n) + i / n) % 1 + 1) % 1, half = ph < 0.5, u = (ph % 0.5) * 2;
+    const from = half ? -hx : hx, to = -from;                 // left to right, then back: the paths cross
+    const bx = x + (from + (to - from) * u) * face, by = hy - top * 4 * u * (1 - u) * (half ? 1 : 0.85);
+    icon(h, bx, by, 0.42);
+  });
+  for (const sx of [-1, 1]) circ(x + sx * hx, hy + 2, 3.2, "#d9a074", C.ink, 1.2);   // the two hands doing the work
+}
+
 // ---------------------------------------------------------------- bubbles and HUD
 function bubblePos(t) {
   const s = G.st[t.st], p = iso(...s.a);
@@ -1505,7 +1520,7 @@ function render() {
       const b = Math.sin(G.t * 7) * 4, a = Math.min(1, G.youT);
       ctx.globalAlpha = a; poly([[p.x - 9, p.y - 104 + b], [p.x + 9, p.y - 104 + b], [p.x, p.y - 92 + b]], "#7fe0d6"); txt("YOU", p.x, p.y - 116 + b, 14, "#7fe0d6"); ctx.globalAlpha = 1;
     }
-    P.hands.forEach((h, i) => icon(h, p.x - 14 + i * 14, p.y - 76, 0.5));
+    drawHeld(P.hands, p.x, p.y, RACES[save.race].hands || 2, P.face);
     if (P.work?.wait) { (P.work.items || [P.work.item]).forEach((it, k) => icon(it, p.x + 30 + k * 14, p.y - 92, 0.5)); txt("waiting", p.x, p.y - 102, 11, "#7fe0d6"); }
     if (P.work) { rrect(p.x - 22, p.y - 92, 44, 8, 4, "#24202e", null); rrect(p.x - 21, p.y - 91, 42 * Math.min(1, P.work.t / P.work.time), 6, 3, "#7fe0d6", null); }
   } });
