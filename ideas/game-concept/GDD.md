@@ -358,6 +358,8 @@ and one shop upgrade. PC build only; touch-friendly UI.
 
 **Parties (2026-12-30, the user's design):** customers come in groups of 1, 2 or 4 and tables seat 1, 2 or 4; early shifts only have groups of 1 or 2. In the prototype a party takes the smallest table that fits, orders on one ticket and is served on one tray.
 
+**All nine races playable, and real character art (2026-12-31):** the prototype now lets you play every race in the "Playable races" table, each perk and drawback turned into a game rule (see `prototype/README.md`; the numbers are my proposals). Characters are sprites cut from the concept art rather than placeholder shapes.
+
 **The Varn Inspection mission (built 2026-12-29; details are my proposals):** three linked shifts for each career, unlocked by a star on shift 6. Assessor Vrask, a Varn inspector, visits checkpoints announced a few seconds ahead; a fault or mess there is a demerit, a clean one is approved; too many demerits fails the inspection and ends the shift; a spotless inspection is the third star. The careers meet in the finale: the engineer must keep the lounge feed powered so the bartender's replicators work, and the bartender works through engineering's brownouts to serve the Assessor a perfect drink. Open: whether one player should be able to play both halves of the finale, and what the treaty unlocks.
 
 ## Open questions for the user

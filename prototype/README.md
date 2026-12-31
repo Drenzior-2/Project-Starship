@@ -6,7 +6,18 @@ It is a throwaway test of the core loop, written before the engine is chosen (GD
 
 ## What is in it
 
-- Character creation: Human or Space Elf, Engineering Ensign or Bartender.
+- Character creation: any of the nine playable races, as an Engineering Ensign or a Bartender. Each race has a perk and a drawback that change play (2026-12-31):
+  - Human: balanced; perfect work only +25%.
+  - Space Elf: perfect work scores double; slow.
+  - Varn: Varn customers tip double, stamping is instant, inspectors allow one more demerit; every job takes a little longer.
+  - Thrumm: all work a quarter faster; slow on their feet and a third slower during alerts.
+  - Kett: fastest, combos climb four steps higher; no perfect bonus, chatting slows orders and calls.
+  - Oolani: everything waits 15% longer; stops to hydrate for 2 s every 35 s.
+  - Vessari: 50% more tips, bigger perfect bonus; every miss costs 25 points.
+  - Gubbins: four arms (carries four without juggling), jobs a little faster; stations they touch sometimes catch fire.
+  - Ploom: with a combo of 3+ every wait drains more slowly; a miss knocks 15% off every other wait.
+  Oolani, Gubbins and Plooms also visit the bar on the late shifts.
+- Art: every character is a sprite cut from the concept art (`sprites/`, made by `tools/make_sprites.py` from `ideas/art`): each race as a bartender, an engineer and a customer, plus Assessor Vrask. They are drawn to the same scale, so a Kett or a Gubbins is small and a Space Elf tall.
 - Ten shifts per career on the Kestrel-class *Wayfarer*. Each shift is 80-125 s and has three stars: score goal, satisfaction 85% (tasks done vs missed), and a combo goal.
 - Engineering: power spikes at three junctions, bridge calls, conduit leaks (fetch a patch kit) and a hot warp core (fetch coolant).
 - Bar: customers (human, Kett, Space Elf, Varn, Thrumm, Vessari) sit at four tables. Every drink comes from the replicators on the back wall: tap the table to take the order (you get a ticket), tap a replicator to beam the drink in (you wait and take it), then serve it. Empty glasses, and drinks nobody wants any more, go back into a replicator to be beamed away: one command takes all of them at once, however many you carry. Drinks take 1.4 s (synth-ale) to 2.6 s (rockbrew) to replicate. Varn drinks must be stamped. Vessari critics cost reputation when served late.
@@ -33,7 +44,8 @@ It is a throwaway test of the core loop, written before the engine is chosen (GD
   - Ambience: engine hum and the core's slow throb in engineering; a crowd murmur that grows with the number of customers, and the odd clinking glass, in the lounge.
   - Effects for every event: footsteps, sparks, leaks hissing, a comm chirp, glitches, the door, order pads, clinks and coins for tips, grumbles and a door slam for walk-outs, stamps, APPROVED and DEMERIT, klaxons on Red Alert, a bell at the end of a shift, star chimes and a brass fanfare for promotions. The replicator shimmer lasts as long as the beam, and the "done" chime climbs a semitone with every step of your combo.
   - The Sound panel (title and pause screens) has Music, Effects and Ambience sliders and a mute switch, remembered in the browser; M mutes at any time. Music and ambience dip while paused, and sound stops when the tab is hidden.
-  - Levels were checked by rendering every sound offline: nothing clips, music peaks around 0.25 to 0.36, effects 0.1 to 0.37, ambience below both. Not yet heard on real speakers.
+  - Levels were checked by rendering every sound offline: nothing clips, music peaks around 0.25 to 0.36, effects 0.1 to 0.37, ambience below both. A busy moment (music, crowd and eight effects at once) peaks at 0.43; there are no clicks; the glass clink was moved below 6 kHz and the leak hiss softened after a brightness check; a busy bar shift starts about 22 sound nodes a second; the game runs without Web Audio. Not yet heard on real speakers.
+  - The Sound panel has a "Sound check" list: every music track (and the Red Alert version), both ambiences and the main effects, one button each.
 - Humans and Space Elves have two hands: carrying more than two things (tray, Grip, tool belt) means juggling them in a cascade above the hands; the hands box in the top bar still lists every item. A race with more hands (the future three-armed race) would hold them instead.
 - Progress is saved in the browser (localStorage). "Delete progress" (title screen and shift list) asks first, then wipes stars, ranks, skills, credits, upgrades and the mission for both careers; sound settings are kept.
 
@@ -47,4 +59,4 @@ A bot that reacts instantly played every shift. It got 3 stars on early shifts a
 
 ## Not in it yet
 
-Other races as playable, the real art, recorded or composed audio (the prototype synthesises everything).
+Recorded or composed audio (the prototype synthesises everything); animation frames for the sprites (they are single poses that bob and lean as they walk); art for the rooms and stations, which are still drawn shapes.

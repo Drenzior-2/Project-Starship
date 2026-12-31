@@ -36,6 +36,7 @@ button:disabled{opacity:.45;cursor:default}
 .opt b{font-family:"Chakra Petch";font-size:18px;display:block}
 .opt small{display:block;color:#5a5468;line-height:1.35}
 .opt canvas{box-shadow:none;border-radius:8px;flex:none;background:#e9dfcc}
+.opt small.pro{color:#2f6f4a}.opt small.con{color:#8a3a30;margin-top:2px}
 .shifts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
 .shift{display:block;text-align:left;background:#f8f2e6;color:var(--ink);padding:10px 12px;min-height:84px;font:inherit}
 .shift b{font-family:"Chakra Petch";display:block}
@@ -75,6 +76,9 @@ button:disabled{opacity:.45;cursor:default}
 .snd span{flex:0 0 140px;font:700 16px "Chakra Petch"}
 .snd input[type=range]{flex:1;accent-color:#1f8a8a;height:32px}
 .snd input[type=checkbox]{width:26px;height:26px;accent-color:#1f8a8a}
+details.check{margin-top:12px}details.check summary{cursor:pointer;font:700 16px "Chakra Petch";min-height:44px;display:flex;align-items:center}
+.chk{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}
+.chk button{font-size:14px;min-height:44px;padding:6px 10px;background:#f8f2e6;color:var(--ink);box-shadow:inset 0 0 0 2px #d8ccb4}
 .meter{position:relative;height:16px;border-radius:8px;margin:24px 0 52px;background:linear-gradient(90deg,#d94a3a 0 40%,#e0a41c 40% 66.7%,#3fae6b 66.7%)}
 .meter .tick{position:absolute;left:66.7%;top:-6px;bottom:-6px;width:3px;background:#24202e;border-radius:2px}
 .meter .tick b{position:absolute;top:44px;left:50%;transform:translateX(-50%);padding:3px 10px;border-radius:99px;background:#24202e;color:#fff;font:700 13px/1.2 "Chakra Petch";white-space:nowrap}
@@ -159,6 +163,10 @@ button:disabled{opacity:.45;cursor:default}
   <label class="snd" for="vSfx"><span>Effects</span><input type="range" id="vSfx" min="0" max="100"></label>
   <label class="snd" for="vAmb"><span>Ambience</span><input type="range" id="vAmb" min="0" max="100"></label>
   <label class="snd" for="vMute"><span>Mute everything</span><input type="checkbox" id="vMute"></label>
+  <details class="check"><summary>Sound check: hear everything once</summary>
+    <p class="note" style="margin:6px 0">Music previews play for ten seconds. Listen on the speakers or headphones you play on.</p>
+    <div class="chk" id="sndCheck"></div>
+  </details>
   <div class="row"><button id="bSoundBack">Back</button></div>
 </div></div>
 
@@ -192,10 +200,19 @@ const W = 960, H = 600, TW = 72, TH = 36, GW = 10, GH = 8, WALL = 118;
 const OX = W / 2 - (GW - GH) * TW / 4, OY = 180;
 const iso = (gx, gy) => ({ x: OX + (gx - gy) * TW / 2, y: OY + (gx + gy) * TH / 2 });
 
+// the nine playable races (GDD "Playable races"): a perk and a drawback each, as game rules
 const RACES = {
-  human: { name: "Human", perk: "Balanced: normal speed. Perfect work (done with more than half the time left) scores +25%.", speed: 1, work: 1, perfect: 0.25, hands: 2 },
-  elf: { name: "Space Elf", perk: "Slow and graceful: moves and works slower, but perfect work scores double.", speed: 0.72, work: 1.2, perfect: 1.0, hands: 2 },
+  human: { name: "Human", perk: "Balanced: normal speed and work.", flaw: "Perfect work (more than half the time left) only scores +25%.", speed: 1, work: 1, perfect: 0.25, hands: 2 },
+  elf: { name: "Space Elf", perk: "Perfect work scores double.", flaw: "Slow and graceful: moves and works slower.", speed: 0.72, work: 1.2, perfect: 1.0, hands: 2 },
+  varn: { name: "Varn", perk: "Officials obey: Varn customers tip double, stamping is instant, inspectors allow one more demerit.", flaw: "Paperwork: every job takes a little longer.", speed: 0.95, work: 1.08, perfect: 0.25, hands: 2, varn: true },
+  thrumm: { name: "Thrumm", perk: "Built for repairs: all work is a quarter faster.", flaw: "Hates rushing: slow on their feet, and a third slower during alerts.", speed: 0.8, work: 0.75, perfect: 0.25, hands: 2, alertWork: 1.35 },
+  kett: { name: "Kett", perk: "Fastest on deck, and combos climb four steps higher.", flaw: "Quality slips (no perfect bonus), and chatting adds half a second to orders and calls.", speed: 1.3, work: 0.95, perfect: 0, hands: 2, combo: 4, chatty: 0.5 },
+  oolani: { name: "Oolani", perk: "Calm aura: tasks and customers wait 15% longer.", flaw: "Must hydrate: every 35 seconds, stops for 2 seconds.", speed: 1, work: 1, perfect: 0.25, hands: 2, calm: 1.15, hydrate: 35 },
+  vessari: { name: "Vessari", perk: "Style: 50% more tips and a bigger perfect bonus.", flaw: "Self-critical: every miss also costs 25 points.", speed: 1, work: 1, perfect: 0.4, hands: 2, tips: 1.5, selfCrit: 25 },
+  gubbins: { name: "Gubbins", perk: "Four arms: carries four things without juggling, and rigs jobs a little faster.", flaw: "Fires: now and then a station they touched catches fire.", speed: 0.95, work: 0.9, perfect: 0.25, hands: 4, fire: 0.07 },
+  ploom: { name: "Ploom", perk: "Good mood spreads: with a combo of 3 or more, every wait drains more slowly.", flaw: "So does a bad one: a miss knocks 15% off every other wait.", speed: 0.9, work: 1, perfect: 0.25, hands: 2, mood: true },
 };
+const race = () => RACES[save?.race] || RACES.human;
 const CAREERS = {
   eng: { name: "Engineering Ensign", short: "Engineering", perk: "Keep the Wayfarer running: power spikes, bridge calls, leaks and a warm core.",
          ranks: [[0, "Ensign"], [7, "Lieutenant (junior grade)"], [14, "Lieutenant"], [21, "Lieutenant Commander"], [27, "Commander"], [null, "Captain"]],
@@ -250,6 +267,9 @@ const CUST = {
   varn: { drinks: ["cocktail"], pat: 20, tip: 1.2, decide: 0.8, stamp: true },
   thrumm: { drinks: ["rock"], pat: 34, tip: 1.0, decide: 2.5 },
   vessari: { drinks: ["wine", "cocktail"], pat: 18, tip: 1.3, decide: 0.8, critic: true },
+  oolani: { drinks: ["wine", "ale"], pat: 26, tip: 1.0, decide: 1.0 },
+  gubbins: { drinks: ["rock", "ale"], pat: 20, tip: 0.9, decide: 0.5 },
+  ploom: { drinks: ["cocktail", "wine"], pat: 24, tip: 1.2, decide: 1.2 },
 };
 const ITEM_NAME = { patch: "patch kit", canister: "coolant", ale: "synth-ale", wine: "wine", cocktail: "cocktail", rock: "rockbrew", glass: "empty glass", buffer: "pattern buffer", coil: "matter coil" };
 // the lounge's replicators: seconds to beam in each drink, or to beam away a glass
@@ -309,9 +329,9 @@ const SHIFTS = {
     ["Rock and rumble", "The Thrumm engineers are off shift. Rockbrew takes the replicators longest to make.", ["human", "kett", "varn", "thrumm"], "", "thrumm", "A Thrumm wants rockbrew: the slowest drink to replicate."],
     ["The critic", "A Vessari critic is aboard. Serve them late and the review costs you reputation. Chief Teel is fixing the last replicator.", ["human", "elf", "thrumm", "vessari"], "", "vessari", "A Vessari critic! Serve them quickly or lose 40 points."],
     ["Yellow Alert", "All four replicators are online, just in time: the ship's on Yellow Alert, and people drink faster when they're nervous.", ["human", "kett", "elf", "varn", "thrumm", "vessari"], "y", "", ""],
-    ["Turbulence", "Red Alert: the lounge shakes, and nervous customers lose patience fast.", ["human", "kett", "elf", "varn", "thrumm", "vessari"], "yr", "", ""],
-    ["The ambassador's party", "Everyone is here. Everyone is thirsty.", ["human", "kett", "elf", "varn", "thrumm", "vessari"], "yr", "", ""],
-    ["Ship's best", "Three stars here and the whole deck talks about you for a year.", ["human", "kett", "elf", "varn", "thrumm", "vessari"], "yrr", "", ""],
+    ["Turbulence", "Red Alert: the lounge shakes, and nervous customers lose patience fast. A few Oolani have come up to watch the storm.", ["human", "kett", "elf", "varn", "thrumm", "vessari", "oolani"], "yr", "", ""],
+    ["The ambassador's party", "Everyone is here, even Oolani, Gubbins and Plooms. Everyone is thirsty.", ["human", "kett", "elf", "varn", "thrumm", "vessari", "oolani", "gubbins", "ploom"], "yr", "", ""],
+    ["Ship's best", "Three stars here and the whole deck talks about you for a year.", ["human", "kett", "elf", "varn", "thrumm", "vessari", "oolani", "gubbins", "ploom"], "yrr", "", ""],
   ],
 };
 // The Varn Inspection: a three-shift mission (shifts 11-13 in code), unlocked by a star on shift 6.
@@ -392,14 +412,14 @@ const skill = (id, c = save.career) => prof(c).sk[id] | 0;
 const statsFor = c => STATS.filter(st => !st.career || st.career === c);
 const spentPts = c => statsFor(c).reduce((a, st) => a + skill(st.id, c), 0);
 const pointsLeft = (c = save.career) => levelOf(prof(c).xp) - 1 + 2 * rankIdx(c) - spentPts(c);
-const carryMax = () => Math.min(4, 2 + skill("grip") + (save.career === "bar" ? (save.upg.tray ? 1 : 0) : (rankIdx("eng") >= 1 ? 1 : 0)));
+const carryMax = () => Math.min(race().hands + 2, race().hands + skill("grip") + (save.career === "bar" ? (save.upg.tray ? 1 : 0) : (rankIdx("eng") >= 1 ? 1 : 0)));
 function mods(career) {          // everything skills and ranks change in a shift
   const ri = rankIdx(career), eng = career === "eng";
   return {
-    patMul: (1 + 0.06 * skill("comp")) * (!eng && ri >= 1 ? 1.1 : 1),
-    comboCap: 8 + 2 * skill("flair"),
+    patMul: (1 + 0.06 * skill("comp")) * (!eng && ri >= 1 ? 1.1 : 1) * (race().calm || 1),
+    comboCap: 8 + 2 * skill("flair") + (race().combo || 0),
     scoreMul: (1 + 0.04 * skill("flair")) * (eng && ri >= 3 ? 1.15 : 1) * (!eng && ri >= 3 ? 1.2 : 1),
-    creditMul: (1 + 0.1 * skill("savvy")) * (!eng && ri >= 2 ? 1.2 : 1),
+    creditMul: (1 + 0.1 * skill("savvy")) * (!eng && ri >= 2 ? 1.2 : 1) * (race().tips || 1),
     xpMul: 1 + 0.1 * skill("savvy"),
     callMul: eng && ri >= 2 ? 1.3 : 1,
     alertMul: eng && ri >= 4 ? 0.6 : 1,
@@ -480,11 +500,11 @@ const sfx = {
   },
   miss: () => { tone(180, 0.34, { type: "sawtooth", vol: 0.06, slide: -80, filter: "lowpass", ff: 900 }); tone(120, 0.34, { type: "square", vol: 0.03, slide: -50, filter: "lowpass", ff: 600 }); },
   pick: () => tone(620, 0.08, { type: "triangle", vol: 0.07, slide: 240 }),
-  clink: (v = 0.05, bus = "sfx") => tone(2637 + Math.random() * 300, 0.3, { partials: BELL, vol: v, bus }),
+  clink: (v = 0.05, bus = "sfx") => tone(1760 + Math.random() * 240, 0.3, { partials: [[1, "sine"], [2.76, "sine"]], vol: v * 1.1, bus }),   // kept below ~6 kHz so it doesn't pierce
   paper: () => { noise(0.05, { ff: 3200, q: 0.7, vol: 0.05 }); noise(0.07, { ff: 2300, vol: 0.04, at: 0.07 }); },
   task: () => tone(1320, 0.07, { vol: 0.045 }),
   spark: () => { for (let i = 0; i < 6; i++) noise(0.025 + Math.random() * 0.03, { ff: 2500 + Math.random() * 3500, q: 3, vol: 0.08, at: i * 0.04 + Math.random() * 0.02 }); },
-  hiss: () => noise(1.0, { filter: "highpass", ff: 3800, vol: 0.05, attack: 0.1 }),
+  hiss: () => noise(1.0, { filter: "bandpass", ff: 2600, q: 0.8, vol: 0.06, attack: 0.12 }),
   warn: () => [0, 0.22].forEach(at => tone(660, 0.16, { type: "square", vol: 0.035, at, filter: "lowpass", ff: 1600 })),
   glitch: () => { for (let i = 0; i < 7; i++) tone(300 + Math.random() * 1600, 0.045, { type: "square", vol: 0.03, at: i * 0.05, filter: "bandpass", ff: 1500 }); },
   ring: () => {                        // the comm chirp: a rising two-note whistle
@@ -629,12 +649,12 @@ let uid = 1;
 function startShift(career, n) {
   const cfg = shiftCfg(career, n);
   const stations = cfg.room === "lounge" ? loungeEngRoom() : career === "eng" ? engRoom(cfg) : barRoom();
-  const race = RACES[save.race];
+  const R = race();
   G = {
     cfg, stations, st: Object.fromEntries(stations.map(s => [s.id, s])),
     t: 0, spawnT: 1.2, tasks: [], custs: [], toasts: [], sparks: [],
     p: { x: 4.6, y: 6.9, path: [], hands: [], work: null, queue: [], face: 1, bob: 0 },
-    speed: 3.1 * race.speed * (1 + 0.06 * skill("agi")), workMul: race.work / (1 + 0.07 * skill("dex")), perfect: race.perfect,
+    speed: 3.1 * R.speed * (1 + 0.06 * skill("agi")), workMul: R.work / (1 + 0.07 * skill("dex")), perfect: R.perfect,
     ...mods(career), tip: null, firstDone: false, youT: 4.5, introCust: 0,
     led: { work: {}, combo: 0, tips: 0, skill: 0, perfect: 0, pen: {}, missed: {} },
     score: 0, combo: 0, bestCombo: 0, done: 0, missed: 0, credits: 0, alert: null, alertsDone: [], shake: 0,
@@ -661,6 +681,7 @@ function startShift(career, n) {
     const I = cfg.inspect, span = cfg.dur - (I.drink ? 40 : 14) - 8;
     G.insp = { x: 9.6, y: 4.9, state: "idle", nextAt: 8, gap: span / I.checks, left: I.checks, demerits: 0, approvals: 0, target: null, last: null, stamp: null };
     G.brownAt = I.brownout ? 22 : Infinity;
+    G.allowed = I.allowed + (race().varn ? 1 : 0);
   }
   mode = "play";
   show(null);
@@ -717,7 +738,7 @@ function demerit(why, gx, gy) {
   G.led.missed["Demerits"] = (G.led.missed["Demerits"] || 0) + 1;
   I.stamp = { text: "DEMERIT", col: "#d94a3a", t: G.t, x: gx, y: gy, why };
   sfx.demerit(); G.shake = 0.4;
-  if (I.demerits > G.cfg.inspect.allowed && !G.over) {
+  if (I.demerits > G.allowed && !G.over) {
     G.over = "inspect"; G.overAt = G.t + 1.8;
     G.tip = { text: `${I.demerits} demerits: ${INSPECTOR} fails the inspection. The shift is over.`, until: G.t + 9, icon: null };
   }
@@ -826,7 +847,8 @@ function arrive() {
   if (task) {
     if (task.label === "Take order" && full) { toast("Hands full", ...s.use, "#d94a3a"); return nextAction(); }
     if (task.needs && !p.hands.includes(task.needs)) { toast(`Needs ${itemName(task.needs)}`, ...s.use, "#d94a3a"); sfx.miss(); return nextAction(); }
-    return startWork(task.work, () => completeTask(task), s);
+    const chat = race().chatty && (task.label === "Take order" || task.label === "Bridge call") ? race().chatty : 0;
+    return startWork(task.work + chat, () => completeTask(task), s);
   }
   if (s.kind === "source") {
     if (full) { toast("Hands full", ...s.use, "#d94a3a"); return nextAction(); }
@@ -867,7 +889,8 @@ function arrive() {
 }
 
 function startWork(time, fn, s) {
-  G.p.work = { t: 0, time: time * G.workMul, fn, st: s.id };
+  const R = race(), rush = G.alert && R.alertWork ? R.alertWork : 1;
+  G.p.work = { t: 0, time: time * G.workMul * rush, fn, st: s.id };
 }
 
 // at a replicator the bartender always finishes the job: drop the order, wait while the drink beams in, take it.
@@ -956,16 +979,19 @@ function completeTask(task) {
   if (task.cust) {
     const c = G.custs.find(c => c.id === task.cust);
     if (c && task.label === "Serve") {
-      extra = CUST[c.race].tip;
+      extra = CUST[c.race].tip * (race().varn && c.race === "varn" ? 2 : 1);
       if (c.insp) {
         if (task.pat / task.patMax > 0.5) { addScore(200, s, false, 1, "The perfect drink"); toast("A perfect drink! Vrask almost smiles", ...s.a, "#2f8f55", 40); }
         else demerit("drink", ...s.use);
       }
       if (CUST[c.race].critic && task.pat / task.patMax < 0.4) { penalty(40, "Late for the critic"); toast("Bad review! -40", ...s.a, "#d94a3a", 22); }
       c.state = "drink"; c.t = 0; c.mood = 1;
-      if (CUST[c.race].stamp) { c.needStamp = true; G.tasks.push({ id: uid++, st: c.table, icon: "stamp", needs: null, work: 0.6, pat: 9 * G.patMul, patMax: 9 * G.patMul, pts: 25, cust: c.id, label: "Stamp" }); }
+      if (CUST[c.race].stamp && race().varn) toast("Stamped on the spot", ...s.a, "#7a2f2f", 30);
+      else if (CUST[c.race].stamp) { c.needStamp = true; G.tasks.push({ id: uid++, st: c.table, icon: "stamp", needs: null, work: 0.6, pat: 9 * G.patMul, patMax: 9 * G.patMul, pts: 25, cust: c.id, label: "Stamp" }); }
     } else if (c && task.label === "Stamp") { c.needStamp = false; c.t = 0; }
   }
+  if (race().fire && task.label !== "Fire" && !task.repair && Math.random() < race().fire)
+    (G.later = G.later || []).push({ at: G.t + 0.6, st: task.st });     // Gubbins: the station catches fire a moment later
   const got = addScore(task.pts, s, perfectOK, extra, task.repair ? "Repair steps" : task.label, task.label === "Serve" ? task.n || 1 : 1);
   if (task.label === "Take order") sfx.paper();
   else if (task.label === "Serve") { sfx.clink(0.06); if (extra > 1.1) setTimeout(sfx.coins, 150); }
@@ -978,6 +1004,8 @@ function completeTask(task) {
 function missTask(task) {
   G.tasks = G.tasks.filter(t => t !== task);
   G.combo = 0; G.missed++; G.shake = 0.3; sfx.miss();
+  if (race().selfCrit) penalty(race().selfCrit, "Self-criticism (Vessari)");
+  if (race().mood) for (const t of G.tasks) if (t !== task && isFinite(t.pat)) t.pat = Math.max(0.5, t.pat - 0.15 * t.patMax);
   if (task.label === "Lounge feed" && G.insp) { toast("The Assessor's drink came out flat", ...G.st[task.st].a, "#d94a3a", 40); demerit("feed", ...G.st[task.st].use); }
   if (task.cust && G.insp) { const c0 = G.custs.find(c => c.id === task.cust); if (c0?.insp && task.label !== "Stamp") demerit("left", ...G.st[task.st].use); }
   const ml = task.label === "Take order" || task.label === "Serve" ? "Customer left" : task.label;
@@ -1001,6 +1029,7 @@ function update(dt) {
   G.t += dt; G.shake = Math.max(0, G.shake - dt); G.youT = Math.max(0, G.youT - dt);
   if (G.ending) {                       // the shift is over: hold the banner a moment, then the results
     for (const s of G.sparks) { s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 420 * dt; }
+    G.sparks = G.sparks.filter(s => s.t < 0.7);
     if (G.t - G.ending > 1.8) endShift();
     return;
   }
@@ -1030,7 +1059,8 @@ function update(dt) {
   }
   // tasks
   const drain = G.alert?.kind === "red" && cfg.career === "bar" ? 1.4 : 1;
-  for (const t of [...G.tasks]) { if (t.born === undefined) t.born = G.t; t.pat -= dt * drain; if (t.pat <= 0) missTask(t); }
+  const moodDrain = race().mood && G.combo >= 3 ? 0.85 : 1;
+  for (const t of [...G.tasks]) { if (t.born === undefined) t.born = G.t; t.pat -= dt * drain * moodDrain; if (t.pat <= 0) missTask(t); }
   // the waiting line: the first patron takes a free table; patience drains at half speed
   for (let moved = true; moved;) {
     moved = false;
@@ -1082,8 +1112,16 @@ function update(dt) {
     }
   }
   if (G.fix && Math.random() < dt * 2.5) { const p0 = iso(...G.st[G.fix].a); for (let i = 0; i < 6; i++) G.sparks.push({ x: p0.x + (Math.random() - 0.5) * 20, y: p0.y - 24, vx: (Math.random() - 0.5) * 120, vy: -Math.random() * 120, t: 0, c: Math.random() < 0.5 ? "#ffd23f" : "#7fe0d6" }); }
+  if (G.later?.length) G.later = G.later.filter(f => {
+    if (G.t < f.at) return true;
+    if (!G.tasks.some(t => t.st === f.st)) { G.tasks.push({ id: uid++, st: f.st, icon: "fire", needs: null, work: 0.8, pat: 12, patMax: 12, pts: 20, label: "Fire" }); sfx.spark(); toast("Fire!", ...G.st[f.st].a, "#d9822b", 50); }
+    return false;
+  });
   // player
   const p = G.p;
+  if (race().hydrate && G.t >= (G.hydrateAt ?? race().hydrate) && !p.work) {
+    G.hydrateAt = G.t + race().hydrate; p.work = { t: 0, time: 2, fn: () => {}, st: null, hydrate: true }; tone(520, 0.3, { vol: 0.04, slide: -200 });
+  }
   if (p.work) {
     p.work.t += dt;
     if (p.work.until ? p.work.until() || p.work.t > 30 : p.work.t >= p.work.time) { const fn = p.work.fn; p.work = null; fn(); nextAction(); }
@@ -1230,6 +1268,7 @@ function icon(kind, x, y, s = 1) {
       circ(4, -7, 3, "#8bbf4a"); break;
     case "rock": rrect(-9, -9, 18, 19, 4, "#8d8a86"); circ(-3, -3, 2.5, "#c9a24a"); circ(3, 3, 2, "#6fb0b8"); circ(-2, 5, 2, "#a0628a"); break;
     case "stamp": rrect(-4, -12, 8, 10, 2, "#6b4a2a"); rrect(-10, -3, 20, 8, 2, "#c0392b"); txt("OK", 0, 10, 9, "#c0392b"); break;
+    case "fire": for (const [dx, h, c] of [[-5, 16, "#d94a3a"], [4, 20, "#ff8a3d"], [0, 12, "#ffd23f"]]) { ctx.beginPath(); ctx.moveTo(dx - 6, 10); ctx.quadraticCurveTo(dx - 7, 10 - h * 0.6, dx, 10 - h); ctx.quadraticCurveTo(dx + 7, 10 - h * 0.6, dx + 6, 10); ctx.closePath(); ctx.fillStyle = c; ctx.fill(); } ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.stroke(); break;
     case "glitch": rrect(-11, -11, 22, 22, 4, "#2b3344"); for (let i = 0; i < 4; i++) rrect(-9 + (i * 7) % 13, -8 + i * 4, 6 + (i % 2) * 5, 3, 1, ["#ff8ac2", "#7fe0d6", "#ffd23f", "#e8a33c"][i], null); break;
     case "panel": rrect(-10, -11, 20, 22, 2, "#9aa3ad"); for (const [a, b] of [[-6, -7], [6, -7], [-6, 7], [6, 7]]) circ(a, b, 1.6, C.ink, null); poly([[2, -2], [12, -10], [14, -8], [4, 0]], "#d9822b", C.ink, 1.2); break;
     case "buffer": rrect(-11, -7, 22, 14, 2, "#2f5bd6"); for (let i = 0; i < 4; i++) { rrect(-9 + i * 5, -11, 2, 4, 0, "#c9a24a", null); rrect(-9 + i * 5, 7, 2, 4, 0, "#c9a24a", null); } rrect(-5, -3, 10, 6, 1, "#7fe0d6", null); break;
@@ -1383,11 +1422,44 @@ function drawStation(s) {
 }
 
 // ---------------------------------------------------------------- figures
+const SPRITE_META = { human: { neck: -336, top: -428, hand: [54, -194] }, elf: { neck: -336, top: -432, hand: [45, -194] }, varn: { neck: -340, top: -420, hand: [71, -194] }, thrumm: { neck: -344, top: -448, hand: [67, -194] }, kett: { neck: -168, top: -232, hand: [74, -82] }, oolani: { neck: -336, top: -428, hand: [51, -194] }, vessari: { neck: -336, top: -456, hand: [43, -194] }, gubbins: { neck: -150, top: -228, hand: [92, -152] }, ploom: { neck: -236, top: -410, hand: [78, -186] } };
+// sprites: drawn from the concept art (tools/make_sprites.py), rasterised once at load
+const SPR = {}, SPR_SCALE = 0.145, SPR_RES = 3, SPR_VIEW = [-150, -540, 300, 570];
+function loadSprites() {
+  const keys = ["varn_insp"]; for (const r of Object.keys(SPRITE_META)) keys.push(r + "_bar", r + "_eng", r + "_civ");
+  return Promise.all(keys.map(k => new Promise(done => {
+    const img = new Image();
+    img.onload = () => { const c = document.createElement("canvas"); c.width = Math.ceil(SPR_VIEW[2] * SPR_SCALE * SPR_RES); c.height = Math.ceil(SPR_VIEW[3] * SPR_SCALE * SPR_RES);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); SPR[k] = c; done(); };
+    img.onerror = () => done();
+    img.src = "sprites/" + k + ".svg";
+  })));
+}
+const headY = race => (SPRITE_META[race]?.top ?? -428) * SPR_SCALE;
+function sprite(key, x, y, opts = {}) {
+  const c = SPR[key]; if (!c) return false;
+  const k = (opts.s || 1) * SPR_SCALE, walk = opts.walking, b = opts.bob || 0;
+  ctx.save(); ctx.translate(x, y);
+  ell(0, 0, 13 * (opts.s || 1), 4.5 * (opts.s || 1), "#00000033", null);
+  if (walk) { ctx.translate(0, -Math.abs(Math.sin(b)) * 2.5); ctx.rotate(Math.sin(b) * 0.05); }
+  ctx.scale(opts.face || 1, 1);
+  ctx.drawImage(c, SPR_VIEW[0] * k, SPR_VIEW[1] * k, SPR_VIEW[2] * k, SPR_VIEW[3] * k);
+  ctx.restore();
+  return true;
+}
 const LOOK = {
   human: { skin: "#d9a074" }, elf: { skin: "#f1e4cf" }, thrumm: { skin: "#8d8a86" }, kett: {}, varn: { skin: "#8b7b55" },
   vessari: { skin: "#e9e0f5" }, oolani: { skin: "#5fb3a6" },
 };
 function figure(race, x, y, tunic, stripe, opts = {}) {
+  if (opts.sprite && sprite(opts.sprite, x, y, opts)) {
+    if (opts.pips && SPRITE_META[race]) {        // rank pips on the collar
+      const py = y + (SPRITE_META[race].neck + 34) * SPR_SCALE * (opts.s || 1);
+      opts.pips.forEach((f, i) => { const px = x - 9 + i * 4.4; poly([[px, py - 2.2], [px + 2.2, py], [px, py + 2.2], [px - 2.2, py]], f ? "#ffd23f" : "#24202e", f ? "#7a5a12" : "#ffd23f", 0.8); });
+    }
+    if (opts.angry) { const hy = y + headY(race) - 6; ctx.strokeStyle = "#d94a3a"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 8, hy); ctx.lineTo(x + 12, hy - 5); ctx.lineTo(x + 15, hy); ctx.lineTo(x + 19, hy - 5); ctx.stroke(); }
+    return;
+  }
   const s = opts.s || 1, face = opts.face || 1, bob = opts.bob || 0, sit = opts.sit;
   ctx.save(); ctx.translate(x, y + (opts.lift || 0)); ctx.scale(s * face, s);
   ell(0, 0, 14, 5, "#00000033", null);
@@ -1430,13 +1502,13 @@ function figure(race, x, y, tunic, stripe, opts = {}) {
 // ---------------------------------------------------------------- what the player carries
 // Up to one item per hand is simply held up. Carry more than you have hands (a tray, Grip or the tool belt)
 // and the items are juggled in a cascade above the hands; the hands box in the HUD still lists them all.
-function drawHeld(items, x, y, hands, face) {
-  if (items.length <= hands) { items.forEach((h, i) => icon(h, x - 14 + i * 14, y - 76, 0.5)); return; }
-  const n = items.length, T = 0.32, hx = 13, hy = y - 40, top = 30 + 4 * n;
+function drawHeld(items, x, y, hands, face, top = y - 62) {
+  if (items.length <= hands) { items.forEach((h, i) => icon(h, x - (items.length - 1) * 7 + i * 14, top - 12, 0.5)); return; }
+  const n = items.length, T = 0.32, hx = 13, hy = y - 40, arc = 30 + 4 * n;
   items.forEach((h, i) => {
     const ph = ((G.t / (T * n) + i / n) % 1 + 1) % 1, half = ph < 0.5, u = (ph % 0.5) * 2;
     const from = half ? -hx : hx, to = -from;                 // left to right, then back: the paths cross
-    const bx = x + (from + (to - from) * u) * face, by = hy - top * 4 * u * (1 - u) * (half ? 1 : 0.85);
+    const bx = x + (from + (to - from) * u) * face, by = hy - arc * 4 * u * (1 - u) * (half ? 1 : 0.85);
     icon(h, bx, by, 0.42);
   });
   for (const sx of [-1, 1]) circ(x + sx * hx, hy + 2, 3.2, "#d9a074", C.ink, 1.2);   // the two hands doing the work
@@ -1486,9 +1558,10 @@ function drawHUD() {
   txt(`x${(1 + 0.25 * Math.min(G.combo, G.comboCap)).toFixed(2)}`, 690, 30, 20, G.combo ? "#1f8a8a" : "#9a93a8"); txt(`combo ${G.combo}`, 690, 50, 11, "#6b6480");
   // hands
   txt("hands", 772, 26, 11, "#6b6480");
-  const status = [G.insp ? `demerits ${G.insp.demerits}/${cfg.inspect.allowed}  ·  checks ${G.insp.approvals + G.insp.demerits}/${cfg.inspect.checks}` : "", cfg.career === "bar" && cfg.room === "bar" ? `line ${G.line.length}/${LINE_MAX}  ·  walk-outs ${G.storms}/${STORM_LIMIT}` : "", G.p.queue.length ? `plan ${G.p.queue.length}/${QUEUE_MAX}` : ""].filter(Boolean).join("  ·  ");
+  const status = [G.insp ? `demerits ${G.insp.demerits}/${G.allowed}  ·  checks ${G.insp.approvals + G.insp.demerits}/${cfg.inspect.checks}` : "", cfg.career === "bar" && cfg.room === "bar" ? `line ${G.line.length}/${LINE_MAX}  ·  walk-outs ${G.storms}/${STORM_LIMIT}` : "", G.p.queue.length ? `plan ${G.p.queue.length}/${QUEUE_MAX}` : ""].filter(Boolean).join("  ·  ");
   if (status) txt(status, 34, 55, 10, G.storms || G.insp?.demerits ? "#d94a3a" : "#6b6480", "left");
-  for (let i = 0; i < carryMax(); i++) { rrect(752 + i * 30, 34, 26, 22, 6, "#f8f2e6", "#c9bca3", 1.5); if (G.p.hands[i]) icon(G.p.hands[i], 765 + i * 30, 45, 0.62); }
+  { const n = carryMax(), w = Math.min(30, 132 / n);       // narrower slots for races with more hands
+    for (let i = 0; i < n; i++) { rrect(752 + i * w, 34, w - 4, 22, 6, "#f8f2e6", "#c9bca3", 1.5); if (G.p.hands[i]) icon(G.p.hands[i], 750 + i * w + w / 2, 45, 0.62 * Math.min(1, w / 30)); } }
   // pause
   rrect(W - 64, 18, 40, 36, 10, "#1f8a8a", null); rrect(W - 52, 27, 5, 18, 2, "#fff", null); rrect(W - 41, 27, 5, 18, 2, "#fff", null);
   if (G.alert) {
@@ -1540,7 +1613,7 @@ function render() {
     const pos = seated ? G.st[c.table].seats[m] : [c.x + GROUP_OFF[m][0], c.y + GROUP_OFF[m][1]];
     things.push({ d: pos[0] + pos[1] + 0.1, f: () => {
     const p = iso(...pos);
-    figure(c.race, p.x, p.y, c.mood < 0 ? "#8a5a5a" : "#6b7a8a", c.mood > 0 ? "#ffd23f" : "#c4ccd6", { bob: c.t * 9 + m, face: c.state === "leave" || c.state === "walk" ? (c.x < (c.table ? G.st[c.table].seat[0] : 9.6) ? 1 : -1) : (m % 2 ? -1 : 1) });
+    figure(c.race, p.x, p.y, c.mood < 0 ? "#8a5a5a" : "#6b7a8a", c.mood > 0 ? "#ffd23f" : "#c4ccd6", { sprite: c.race + "_civ", walking: c.state === "walk" || c.state === "leave" || (c.state === "line" && c.spot && Math.hypot(c.spot[0] - c.x, c.spot[1] - c.y) > 0.05), angry: c.mood < 0, bob: c.t * 9 + m, face: c.state === "leave" || c.state === "walk" ? (c.x < (c.table ? G.st[c.table].seat[0] : 9.6) ? 1 : -1) : (m % 2 ? -1 : 1) });
     if (c.state === "drink" && !c.needStamp) icon(drinksOf(c)[m], p.x + 14, p.y - 40, 0.55);
     if (m > 0) return;
     if (c.state === "line") {
@@ -1556,7 +1629,7 @@ function render() {
     const u = G.st[G.fix].use;
     things.push({ d: u[0] + u[1] - 0.2, f: () => {
       const p = iso(u[0] - 0.15, u[1] - 0.35);
-      figure("thrumm", p.x, p.y, "#d9822b", "#ffd08a", { bob: G.t * 4, face: Math.sin(G.t * 0.7) > 0 ? 1 : -1, pips: [1, 1, 1] });
+      figure("thrumm", p.x, p.y, "#d9822b", "#ffd08a", { sprite: "thrumm_eng", bob: G.t * 4, face: Math.sin(G.t * 0.7) > 0 ? 1 : -1, pips: [1, 1, 1] });
       const f = Math.min(1, G.t / G.cfg.dur);
       rrect(p.x - 26, p.y - 84, 52, 8, 4, "#24202e", null); rrect(p.x - 25, p.y - 83, 50 * f, 6, 3, "#d9822b", null);
       txt("Chief Teel", p.x, p.y - 94, 11, "#d9822b");
@@ -1566,22 +1639,24 @@ function render() {
     const I = G.insp;
     things.push({ d: I.x + I.y + 0.02, f: () => {
       const p = iso(I.x, I.y);
-      figure("varn", p.x, p.y, "#7a2f2f", "#ffd23f", { bob: I.state === "walk" ? G.t * 7 : 0, face: -1, pips: [1, 1] });
-      rrect(p.x - 18, p.y - 44, 10, 13, 2, "#f4f4f0", "#56606e", 1.2);
+      figure("varn", p.x, p.y, "#7a2f2f", "#ffd23f", { sprite: "varn_insp", walking: I.state === "walk", bob: G.t * 7, face: -1, pips: [1, 1] });
+      if (!SPR.varn_insp) rrect(p.x - 18, p.y - 44, 10, 13, 2, "#f4f4f0", "#56606e", 1.2);
       txt(INSPECTOR, p.x, p.y - 74, 10, "#7a2f2f");
     } });
   }
   const P = G.p;
   things.push({ d: P.x + P.y + 0.05, f: () => {
     const p = iso(P.x, P.y), eng = G.cfg.career === "eng";
-    figure(save.race, p.x, p.y, eng ? "#d9822b" : "#2b2b33", eng ? "#ffd08a" : "#f4f4f0", { bob: P.path.length ? P.bob : 0, face: P.face, bowtie: !eng, pips: G.pips });
+    figure(save.race, p.x, p.y, eng ? "#d9822b" : "#2b2b33", eng ? "#ffd08a" : "#f4f4f0", { sprite: save.race + (eng ? "_eng" : "_bar"), walking: !!P.path.length, bob: P.path.length ? P.bob : 0, face: P.face, bowtie: !eng, pips: G.pips });
+    const top = p.y + Math.min(-34, headY(save.race));          // just above this race's head
     if (G.youT > 0) {
       const b = Math.sin(G.t * 7) * 4, a = Math.min(1, G.youT);
-      ctx.globalAlpha = a; poly([[p.x - 9, p.y - 104 + b], [p.x + 9, p.y - 104 + b], [p.x, p.y - 92 + b]], "#7fe0d6"); txt("YOU", p.x, p.y - 116 + b, 14, "#7fe0d6"); ctx.globalAlpha = 1;
+      ctx.globalAlpha = a; poly([[p.x - 9, top - 40 + b], [p.x + 9, top - 40 + b], [p.x, top - 28 + b]], "#7fe0d6"); txt("YOU", p.x, top - 52 + b, 14, "#7fe0d6"); ctx.globalAlpha = 1;
     }
-    drawHeld(P.hands, p.x, p.y, RACES[save.race].hands || 2, P.face);
-    if (P.work?.wait) { (P.work.items || [P.work.item]).forEach((it, k) => icon(it, p.x + 30 + k * 14, p.y - 92, 0.5)); txt("waiting", p.x, p.y - 102, 11, "#7fe0d6"); }
-    if (P.work) { rrect(p.x - 22, p.y - 92, 44, 8, 4, "#24202e", null); rrect(p.x - 21, p.y - 91, 42 * Math.min(1, P.work.t / P.work.time), 6, 3, "#7fe0d6", null); }
+    drawHeld(P.hands, p.x, p.y, race().hands || 2, P.face, top);
+    if (P.work?.hydrate) txt("hydrating", p.x, top - 38, 11, "#5fb3a6");
+    if (P.work?.wait) { (P.work.items || [P.work.item]).forEach((it, k) => icon(it, p.x + 30 + k * 14, top - 28, 0.5)); txt("waiting", p.x, top - 38, 11, "#7fe0d6"); }
+    if (P.work) { rrect(p.x - 22, top - 28, 44, 8, 4, "#24202e", null); rrect(p.x - 21, top - 27, 42 * Math.min(1, P.work.t / P.work.time), 6, 3, "#7fe0d6", null); }
   } });
   things.sort((a, b) => a.d - b.d).forEach(t => t.f());
   // queue markers
@@ -1609,7 +1684,7 @@ function render() {
     ctx.save(); ctx.globalAlpha = a; ctx.translate(p.x, p.y - 60); ctx.rotate(-0.18); ctx.scale(sc, sc);
     rrect(-62, -18, 124, 36, 6, null, st.col, 4); txt(st.text, 0, 1, 22, st.col); ctx.restore();
   }
-  for (const s of G.sparks) circ(s.x, s.y, 2.5 * (1 - s.t / 0.7), s.c, null);
+  for (const s of G.sparks) circ(s.x, s.y, Math.max(0, 2.5 * (1 - s.t / 0.7)), s.c, null);
   for (const tt of G.toasts) { ctx.globalAlpha = Math.max(0, 1 - tt.t / 1.3); txt(tt.txt, tt.x, tt.y - tt.t * 40, 16, tt.col); ctx.globalAlpha = 1; }
   if (G.alert?.kind === "red") { ctx.fillStyle = `rgba(217,74,58,${0.1 + 0.06 * Math.sin(G.t * 6)})`; ctx.fillRect(0, 0, W, H); }
   else if (G.alert) { ctx.fillStyle = "rgba(255,210,63,0.07)"; ctx.fillRect(0, 0, W, H); }
@@ -1653,7 +1728,31 @@ function show(id) {
 }
 function pause() { mode = "pause"; show("ovPause"); applyVolumes(0.35); }
 $("bResume").onclick = () => { mode = "play"; show(null); applyVolumes(); };
-let soundBack = "ovTitle";
+let soundBack = "ovTitle", previewTimer = null;
+// the sound check: every track, ambience and the main effects, one button each
+const SOUND_CHECK = [
+  ["Menu music", () => preview("menu")], ["Lounge music", () => preview("lounge")], ["Engineering music", () => preview("eng")],
+  ["Red Alert music", () => preview("eng", "red")], ["Engine room", () => preview(null, null, "eng")], ["Lounge crowd", () => preview(null, null, "bar")],
+  ["Job done (combo)", () => { const c0 = G; G = { combo: 0 }; [0, 3, 6, 9].forEach((k, i) => setTimeout(() => { G = { combo: k }; sfx.done(); G = c0; }, i * 350)); G = c0; }],
+  ["Missed job", sfx.miss], ["Replicator beam", () => sfx.beam(1.6, false)], ["Beam away", () => sfx.beam(1.2, true)],
+  ["Door", sfx.door], ["Bridge call", sfx.ring], ["Spark", sfx.spark], ["Leak", sfx.hiss], ["Glass clink", () => sfx.clink()], ["Tips", sfx.coins],
+  ["Walk-out", () => { sfx.grumble(); setTimeout(sfx.slam, 450); }], ["Yellow Alert", () => sfx.alert("yellow")], ["Red Alert klaxon", () => sfx.alert("red")],
+  ["Approved", sfx.approved], ["Demerit", sfx.demerit], ["Shift over bell", sfx.bell], ["Promotion fanfare", sfx.fanfare], ["Footsteps", () => [0, 1, 2, 3].forEach(i => setTimeout(sfx.step, i * 320))],
+];
+let previewPrev = null;
+function preview(song, mood, amb) {
+  audioInit(); clearTimeout(previewTimer);
+  if (!previewPrev) previewPrev = { song: Music.cur, amb: Amb.kind };      // what to go back to
+  musicPlay(song); if (song) musicMood(mood); ambience(amb || null); applyVolumes();
+  previewTimer = setTimeout(endPreview, 10000);
+}
+function endPreview() {
+  clearTimeout(previewTimer); previewTimer = null; musicMood(G?.alert?.kind);
+  const prev = previewPrev || { song: mode === "menu" ? "menu" : null, amb: null }; previewPrev = null;
+  Music.cur = "__"; musicPlay(prev.song); ambience(prev.amb); applyVolumes(mode === "pause" ? 0.35 : 1);
+}
+$("sndCheck").innerHTML = SOUND_CHECK.map(([label], i) => `<button data-i="${i}"></button>`).join("");
+$("sndCheck").querySelectorAll("button").forEach(b => { b.textContent = SOUND_CHECK[+b.dataset.i][0]; b.onclick = () => { audioInit(); SOUND_CHECK[+b.dataset.i][1](); }; });
 function openSound(from) {
   soundBack = from;
   $("vMusic").value = Math.round(AUD.prefs.music * 100); $("vSfx").value = Math.round(AUD.prefs.sfx * 100);
@@ -1662,7 +1761,7 @@ function openSound(from) {
 }
 $("bSoundT").onclick = () => openSound("ovTitle");
 $("bSoundP").onclick = () => openSound("ovPause");
-$("bSoundBack").onclick = () => { for (const o of document.querySelectorAll(".ov")) o.classList.toggle("on", o.id === soundBack); };
+$("bSoundBack").onclick = () => { if (previewTimer) endPreview(); for (const o of document.querySelectorAll(".ov")) o.classList.toggle("on", o.id === soundBack); };
 for (const [id, key] of [["vMusic", "music"], ["vSfx", "sfx"], ["vAmb", "amb"]])
   $(id).addEventListener("input", e => { audioInit(); AUD.prefs[key] = e.target.value / 100; applyVolumes(mode === "pause" ? 0.35 : 1); saveAudioPrefs(); if (key === "sfx") sfx.tap(); });
 $("vMute").addEventListener("change", e => { audioInit(); AUD.prefs.mute = e.target.checked; applyVolumes(mode === "pause" ? 0.35 : 1); saveAudioPrefs(); });
@@ -1680,7 +1779,8 @@ function buildCreate() {
   for (const [id, r] of Object.entries(RACES)) {
     const b = document.createElement("button"); b.className = "opt"; b.setAttribute("aria-pressed", pick.race === id);
     const pt = drawPortrait(id, pick.career); b.append(pt);
-    const d = document.createElement("div"); d.innerHTML = `<b></b><small></small>`; d.querySelector("b").textContent = r.name; d.querySelector("small").textContent = r.perk; b.append(d);
+    const d = document.createElement("div"); d.innerHTML = `<b></b><small class="pro"></small><small class="con"></small>`;
+    d.querySelector("b").textContent = r.name; d.querySelector(".pro").textContent = "+ " + r.perk; d.querySelector(".con").textContent = "− " + r.flaw; b.append(d);
     b.onclick = () => { pick.race = id; buildCreate(); }; pr.append(b);
   }
   for (const [id, c] of Object.entries(CAREERS)) {
@@ -1692,14 +1792,15 @@ function buildCreate() {
 }
 function drawPortrait(race, career) {
   const c = document.createElement("canvas"); c.width = 144; c.height = 160; c.style.width = "72px"; c.style.height = "80px";
-  withCtx(c.getContext("2d"), () => { ctx.setTransform(2, 0, 0, 2, 0, 0); figure(race, 36, 77, career === "bar" ? "#2b2b33" : "#d9822b", career === "bar" ? "#f4f4f0" : "#ffd08a", { s: 0.98, bowtie: career === "bar" }); });
+  const sc = Math.min(1.15, 70 / Math.max(40, -(SPRITE_META[race]?.top ?? -428) * SPR_SCALE + 8));   // fit short and tall races
+  withCtx(c.getContext("2d"), () => { ctx.setTransform(2, 0, 0, 2, 0, 0); figure(race, 36, 77, career === "bar" ? "#2b2b33" : "#d9822b", career === "bar" ? "#f4f4f0" : "#ffd08a", { sprite: race + (career === "bar" ? "_bar" : "_eng"), s: sc, bowtie: career === "bar" }); });
   return c;
 }
 
 function hub() {
   show("ovHub");
   const c = save.career, st = starsOf(c), nr = nextRank(c);
-  $("hubTitle").textContent = `${rankOf(c)} · ${RACES[save.race].name} ${CAREERS[c].short}`;
+  $("hubTitle").textContent = `${rankOf(c)} · ${race().name} ${CAREERS[c].short}`;
   $("hubSub").textContent = c === "eng" ? "Engineering, deck 9 of the Wayfarer." : "The observation lounge, deck 2 of the Wayfarer.";
   const rr = $("hubRank"); rr.innerHTML = "";
   const row = document.createElement("div"); row.className = "rankrow";
@@ -1837,11 +1938,11 @@ let lastLed = null;
 function buildBreakdown(cfg, L, total, lost) {
   $("scNum").textContent = `Shift ${cfg.n}: ${cfg.title}`;
   const esc = t => String(t).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
-  const NAMES = { "Serve": "Drinks served", "Take order": "Orders taken", "Stamp": "Drinks stamped", "Power spike": "Power spikes fixed",
+  const NAMES = { "Fire": "Fires put out", "Serve": "Drinks served", "Take order": "Orders taken", "Stamp": "Drinks stamped", "Power spike": "Power spikes fixed",
     "Bridge call": "Bridge calls answered", "Conduit leak": "Leaks patched", "Core running hot": "Core cooled", "Replicator glitch": "Glitches reset" };
-  const MISSED = { "Stamp": "Stamps missed", "Power spike": "Power spikes", "Bridge call": "Bridge calls", "Conduit leak": "Leaks", "Core running hot": "Core overheated", "Replicator glitch": "Glitches" };
+  const MISSED = { "Fire": "Fires left burning", "Stamp": "Stamps missed", "Power spike": "Power spikes", "Bridge call": "Bridge calls", "Conduit leak": "Leaks", "Core running hot": "Core overheated", "Replicator glitch": "Glitches" };
   const work = Object.entries(L.work).map(([l, w]) => [NAMES[l] || l, w]).sort((a, b) => b[1].pts - a[1].pts);
-  const bonus = [["Combo multiplier", L.combo], ["Perfect work (" + RACES[save.race].name + ")", L.perfect], ["Tips from customers", L.tips], ["Skills and rank", L.skill]].filter(b => b[1] > 0);
+  const bonus = [["Combo multiplier", L.combo], ["Perfect work (" + race().name + ")", L.perfect], ["Tips from customers", L.tips], ["Skills and rank", L.skill]].filter(b => b[1] > 0);
   const pens = Object.entries(L.pen).filter(p => p[1] > 0), missed = Object.entries(L.missed).map(([l, n]) => [MISSED[l] || l, n]);
   const top = Math.max(1, ...work.map(w => w[1].pts), ...bonus.map(b => b[1]), ...pens.map(p => p[1]));
   const row = (label, val, cls = "", sign = "") => `<span>${esc(label)}</span><div><div class="bar ${cls}" style="width:${Math.max(2, Math.round(100 * val / top))}%"></div></div><span class="n ${cls === "p" ? "neg" : ""}">${sign}${val}</span>`;
@@ -1946,11 +2047,12 @@ function start(data) {
   loadSave(data);
   $("bCont").disabled = !save; $("bWipeT").disabled = !save;
   fit(); requestAnimationFrame(frame);
+  loadSprites();                     // characters fall back to drawn shapes until their sprites arrive
 }
 window.claude?.hot?.snapshot?.(() => ({ save }));
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 window.__audio = { AUD, setupAudio, sfx, SONGS, Music, tone, noise, ambience, Amb, applyVolumes };
-window.__deck = { get lastLed() { return lastLed; }, cap: () => carryMax(), showPromo: p => { $("ovResult").classList.add("on"); showPromo(p); }, step: dt => update(dt), get G() { return G; }, get save() { return save; }, enqueue: id => enqueue(id), startShift: (c, n) => startShift(c, n), setSave: s => { save = migrate(s); } };
+window.__deck = { sprites: SPR, loadSprites: () => loadSprites(), get lastLed() { return lastLed; }, cap: () => carryMax(), showPromo: p => { $("ovResult").classList.add("on"); showPromo(p); }, step: dt => update(dt), get G() { return G; }, get save() { return save; }, enqueue: id => enqueue(id), startShift: (c, n) => startShift(c, n), setSave: s => { save = migrate(s); } };
 }
 </script>
 </body>
