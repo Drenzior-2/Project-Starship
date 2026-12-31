@@ -278,7 +278,10 @@ const REP_TIME = { ale: 1.4, wine: 1.6, cocktail: 2.2, rock: 2.6, glass: 1.2 };
 const REPS = [1, 2, 2, 3, 3, 3, 4, 4, 4, 4];
 // patrons wait in line by the door when every table is taken; their patience runs at half speed
 const BAR_PATIENCE = 1.15;          // seated customers wait 15% longer (bar eased)
-const DRINK_TIME = 3.5;            // seconds a seated customer spends on their drink
+const DRINK_TIME = 8;              // fallback seconds a seated customer spends on their drink
+// how long each race takes over a drink (a party lingers longer; every visit varies a little)
+const DRINK_T = { human: 8, kett: 6, elf: 11, varn: 8, thrumm: 12, vessari: 9, oolani: 10, gubbins: 7, ploom: 10 };
+const drinkTimeOf = c => c.drinkTime || DRINK_TIME;
 const LINE_MAX = 4, LINE_RATE = 0.5, STORM_LIMIT = 2;
 const LINE_SPOTS = [[9.45, 5.85], [9.45, 6.85], [9.45, 7.75], [8.45, 7.8]];
 // parties: 1, 2 or 4 customers sit at the smallest free table that fits; a party orders on one ticket and
@@ -367,7 +370,7 @@ function shiftCfg(career, nn) {    // nn = 1..10, or 11..13 for the mission
   const lounge = room === "lounge";
   return { career, n: nn, k: n, mission: isMission(nn), inspect: inspect || null, title, brief, kinds, alerts, first, tip, room: room || (career === "eng" ? "eng" : "bar"), repair: lounge ? "r4" : null, dur,
            goal: lounge ? goal + 1500 : goal, comboGoal: 4 + Math.floor(n / 2), sat: 0.85,
-           interval: (career === "eng" ? Math.max(1.7, 5.4 - 0.37 * n) : Math.max(4.0, 7.6 - 0.36 * n) * 1.1) * (lounge ? 1.4 : 1) };
+           interval: (career === "eng" ? Math.max(1.7, 5.4 - 0.37 * n) : Math.max(4.0, 7.6 - 0.36 * n) * 1.1 * (1 + 0.03 * Math.max(0, n - 6)) /* late shifts: drinks take time */) * (lounge ? 1.4 : 1) };
 }
 
 // ================================================================ save
@@ -872,7 +875,7 @@ function arrive() {
     // still drinking: wait for the glass, then take it
     if (c && c.state === "drink" && !c.needStamp && G.cfg.career === "bar") {
       if (full) { toast("Hands full", ...s.use, "#d94a3a"); return nextAction(); }
-      p.work = { t: 0, time: Math.max(0.1, DRINK_TIME - c.t), wait: true, item: "glass", st: id,
+      p.work = { t: 0, time: Math.max(0.1, drinkTimeOf(c) - c.t), wait: true, item: "glass", st: id,
         until: () => tb.dirty || tb.cust !== c,
         fn: () => { if (tb.dirty && p.hands.length < carryMax()) { const n = tb.dirty; tb.dirty = 0; p.hands.push(glassItem(n)); sfx.clink(); } } };
       return;
@@ -986,6 +989,7 @@ function completeTask(task) {
       }
       if (CUST[c.race].critic && task.pat / task.patMax < 0.4) { penalty(40, "Late for the critic"); toast("Bad review! -40", ...s.a, "#d94a3a", 22); }
       c.state = "drink"; c.t = 0; c.mood = 1;
+      c.drinkTime = (DRINK_T[c.race] || DRINK_TIME) * (1 + 0.15 * (nOf(c) - 1)) * (0.85 + Math.random() * 0.3);
       if (CUST[c.race].stamp && race().varn) toast("Stamped on the spot", ...s.a, "#7a2f2f", 30);
       else if (CUST[c.race].stamp) { c.needStamp = true; G.tasks.push({ id: uid++, st: c.table, icon: "stamp", needs: null, work: 0.6, pat: 9 * G.patMul, patMax: 9 * G.patMul, pts: 25, cust: c.id, label: "Stamp" }); }
     } else if (c && task.label === "Stamp") { c.needStamp = false; c.t = 0; }
@@ -1096,7 +1100,7 @@ function update(dt) {
         if (c.state === "walk") { c.state = "decide"; c.t = 0; }
         else c.gone = true; }
     } else if (c.state === "decide" && c.t >= CUST[c.race].decide) { c.state = "wait"; addOrder(c); }
-    else if (c.state === "drink" && !c.needStamp && c.t >= DRINK_TIME) {
+    else if (c.state === "drink" && !c.needStamp && c.t >= drinkTimeOf(c)) {
       c.state = "leave"; G.tables[c.table].dirty = nOf(c); G.tables[c.table].cust = null; c.table = null;
     }
   }
@@ -1412,6 +1416,18 @@ function drawStation(s) {
       break; }
     case "table": {
       const tb = G.tables[s.id], k = s.r / 0.6;
+      const dc = tb.cust;
+      if (dc && dc.state === "drink" && !dc.needStamp && !G.tasks.some(t => t.st === s.id)) {   // drawn over the table, after the table itself
+        const left = Math.max(0, 1 - dc.t / drinkTimeOf(dc));
+        G.after = G.after || []; G.after.push(() => {
+          const bx = p.x, by = p.y - 96;
+          circ(bx, by, 15, "#f4f8fb", "#9fb4d0", 1.5);
+          ctx.beginPath(); ctx.arc(bx, by, 18, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); ctx.strokeStyle = "#5bb6e8"; ctx.lineWidth = 3.5; ctx.stroke();
+          ctx.save(); ctx.beginPath(); ctx.moveTo(bx - 7, by - 9); ctx.lineTo(bx + 7, by - 9); ctx.lineTo(bx + 5, by + 9); ctx.lineTo(bx - 5, by + 9); ctx.closePath();
+          ctx.fillStyle = "#e6eef2"; ctx.fill(); ctx.clip(); ctx.fillStyle = "#e8a33c"; ctx.fillRect(bx - 8, by + 9 - 18 * left, 16, 18 * left); ctx.restore();
+          ctx.beginPath(); ctx.moveTo(bx - 7, by - 9); ctx.lineTo(bx + 7, by - 9); ctx.lineTo(bx + 5, by + 9); ctx.lineTo(bx - 5, by + 9); ctx.closePath(); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.stroke();
+        });
+      }
       ell(p.x, p.y, 30 * k, 14 * k, "#00000022", null);
       rrect(p.x - 4, p.y - 30, 8, 30, 3, "#5a4636");
       ell(p.x, p.y - 30, 34 * k, 16 * k, "#a8774f");
@@ -1679,6 +1695,7 @@ function render() {
     txt(`INSPECTION ${left.toFixed(0)}s`, p.x, p.y + 26, 11, "#fff");
   }
   for (const t of G.tasks) if (G.st[t.st]) drawBubble(t);
+  if (G.after) { G.after.forEach(f => f()); G.after = null; }        // drinking timers
   if (G.insp?.stamp && G.t - G.insp.stamp.t < 1.6) {
     const st = G.insp.stamp, p = iso(st.x, st.y), a = Math.min(1, (1.6 - (G.t - st.t)) * 2), sc = 1 + Math.max(0, 0.4 - (G.t - st.t)) * 2;
     ctx.save(); ctx.globalAlpha = a; ctx.translate(p.x, p.y - 60); ctx.rotate(-0.18); ctx.scale(sc, sc);
